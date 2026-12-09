@@ -1,0 +1,2524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Academic Pressure — An Immersive VR Experience</title>
+
+  <!-- A-Frame 1.6.0 (WebXR & Meta Quest 3S compatible) -->
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: rgba(15, 23, 42, 0.86);
+      --card-bg: rgba(18, 28, 48, 0.94);
+      --accent: #38bdf8;
+      --accent-warm: #fbbf24;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --border: rgba(148, 163, 184, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: var(--text-main);
+    }
+
+    /* Fullscreen Start Overlay */
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 30%, rgba(56, 189, 248, 0.16), rgba(15, 23, 42, 0.94) 70%);
+      backdrop-filter: blur(10px);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #start-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .start-card {
+      width: 100%;
+      max-width: 680px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 34px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: clamp(28px, 4vw, 38px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+      color: #ffffff;
+    }
+
+    .subtitle {
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      margin-bottom: 22px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .control-box {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+
+    .control-box h3 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #7dd3fc;
+      margin-bottom: 8px;
+    }
+
+    .control-box ul {
+      list-style: none;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #e2e8f0;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 22px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-vr {
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #082f49;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+      flex: 1 1 220px;
+    }
+
+    .btn-desktop {
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      flex: 1 1 190px;
+    }
+
+    .btn-desktop:hover {
+      background: rgba(255, 255, 255, 0.17);
+    }
+
+    #vr-status-note {
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: #94a3b8;
+      min-height: 18px;
+    }
+
+    /* Desktop Minimal HUD */
+    #desktop-hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 500;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #desktop-hud.active {
+      opacity: 1;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-btn {
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(56, 189, 248, 0.22);
+    }
+
+    .hud-btn-vr {
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #082f49;
+      border-color: transparent;
+    }
+
+    /* Desktop Pause Modal */
+    #pause-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
+    }
+
+    #pause-overlay.visible {
+      display: flex;
+    }
+
+    .pause-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 30px;
+      width: 90%;
+      max-width: 380px;
+      text-align: center;
+    }
+
+    .pause-card h2 {
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+
+    .pause-card p {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+
+    .pause-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Teleport fade screen overlay (desktop fallback) */
+    #desktop-fade {
+      position: fixed;
+      inset: 0;
+      background: #070b14;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 800;
+      transition: opacity 0.16s ease;
+    }
+
+    #desktop-fade.fading {
+      opacity: 0.85;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Start Screen Overlay -->
+  <div id="start-overlay">
+    <div class="start-card">
+      <div class="badge">WebXR Educational Experience · Meta Quest 3S</div>
+      <h1>Academic Pressure</h1>
+      <p class="subtitle">
+        Step inside a virtual classroom and experience how everyday curiosity can gradually turn into
+        overwhelming academic expectations—and how balance, self-care, and reaching out for support help restore perspective.
+      </p>
+
+      <div class="controls-grid">
+        <div class="control-box">
+          <h3>Meta Quest 3S Controls</h3>
+          <ul>
+            <li><strong>Point &amp; Trigger:</strong> Select glowing objects</li>
+            <li><strong>Gaze (Hands-Free):</strong> Look steadily to select</li>
+            <li><strong>Right Thumbstick:</strong> Comfortable 30° snap-turn</li>
+            <li><strong>Floor Rings:</strong> Point &amp; trigger to teleport</li>
+            <li><strong>X / Y Button:</strong> Pause or open options</li>
+          </ul>
+        </div>
+        <div class="control-box">
+          <h3>Desktop Preview Controls</h3>
+          <ul>
+            <li><strong>Click &amp; Drag:</strong> Look around classroom</li>
+            <li><strong>Mouse Click:</strong> Interact with objects &amp; pads</li>
+            <li><strong>W A S D / Arrows:</strong> Move comfortably</li>
+            <li><strong>P Key:</strong> Pause or restart</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-enter-vr" class="btn btn-vr">Enter VR (Meta Quest 3S)</button>
+        <button id="btn-start-desktop" class="btn btn-desktop">Start Desktop Preview</button>
+      </div>
+      <div id="vr-status-note">Checking WebXR availability...</div>
+    </div>
+  </div>
+
+  <!-- Minimal Desktop HUD -->
+  <div id="desktop-hud">
+    <div class="hud-group">
+      <div class="hud-pill" id="hud-stage-label">Stage 1 · The Classroom</div>
+      <div class="hud-pill" id="hud-progress-label">Explore 0 / 3</div>
+    </div>
+    <div class="hud-group">
+      <button id="hud-sound-btn" class="hud-btn">Sound: On</button>
+      <button id="hud-pause-btn" class="hud-btn">Pause</button>
+      <button id="hud-restart-btn" class="hud-btn">Restart</button>
+      <button id="hud-vr-btn" class="hud-btn hud-btn-vr">Enter VR</button>
+    </div>
+  </div>
+
+  <!-- Desktop Pause Overlay -->
+  <div id="pause-overlay">
+    <div class="pause-card">
+      <h2>Experience Paused</h2>
+      <p>Take a breath. You can resume right where you left off or restart from Stage 1.</p>
+      <div class="pause-actions">
+        <button id="btn-resume" class="btn btn-vr">Resume Experience</button>
+        <button id="btn-pause-restart" class="btn btn-desktop">Restart from Beginning</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="desktop-fade"></div>
+
+  <!-- =======================================================================
+       CORE SCRIPT: PROCEDURAL TEXTURES, WEB AUDIO, & A-FRAME COMPONENTS
+       ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -------------------------------------------------------------------
+         1. PROCEDURAL TEXTURE GENERATOR (Zero external images required)
+         ------------------------------------------------------------------- */
+      const TexGen = {
+        applyToEntity(el, canvas) {
+          const apply = () => {
+            const mesh = el.getObject3D('mesh');
+            if (!mesh) return;
+            const tex = new THREE.CanvasTexture(canvas);
+            if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = 4;
+            tex.needsUpdate = true;
+            if (mesh.material.map && mesh.material.map !== tex) {
+              mesh.material.map.dispose();
+            }
+            mesh.material.map = tex;
+            mesh.material.needsUpdate = true;
+          };
+          if (el.getObject3D('mesh')) {
+            apply();
+          } else {
+            el.addEventListener('object3dset', apply, { once: true });
+          }
+        },
+
+        makeWoodFloor() {
+          const c = document.createElement('canvas');
+          c.width = 512; c.height = 512;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#c89d70';
+          ctx.fillRect(0, 0, 512, 512);
+
+          const plankH = 64;
+          for (let y = 0; y < 512; y += plankH) {
+            const shade = ((y / plankH) % 2 === 0) ? '#c99b6c' : '#be8f60';
+            ctx.fillStyle = shade;
+            ctx.fillRect(0, y, 512, plankH - 2);
+
+            // Subtle grain lines
+            ctx.strokeStyle = 'rgba(92, 58, 28, 0.14)';
+            ctx.lineWidth = 1.2;
+            for (let g = 0; g < 6; g++) {
+              ctx.beginPath();
+              const gy = y + 8 + g * 9;
+              ctx.moveTo(0, gy);
+              ctx.bezierCurveTo(170, gy + (g % 2 ? 3 : -3), 340, gy + (g % 2 ? -2 : 2), 512, gy);
+              ctx.stroke();
+            }
+            // Plank seam
+            ctx.fillStyle = 'rgba(70, 44, 22, 0.35)';
+            ctx.fillRect(0, y + plankH - 2, 512, 2);
+            const offset = ((y / plankH) % 2) * 180 + 90;
+            ctx.fillRect(offset, y, 2, plankH);
+            ctx.fillRect((offset + 256) % 512, y, 2, plankH);
+          }
+          return c;
+        },
+
+        makeContactShadow() {
+          const c = document.createElement('canvas');
+          c.width = 128; c.height = 128;
+          const ctx = c.getContext('2d');
+          const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+          g.addColorStop(0, 'rgba(12, 18, 30, 0.42)');
+          g.addColorStop(0.65, 'rgba(12, 18, 30, 0.16)');
+          g.addColorStop(1, 'rgba(12, 18, 30, 0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 128, 128);
+          return c;
+        },
+
+        makeChalkboard(stage) {
+          const c = document.createElement('canvas');
+          c.width = 1024; c.height = 512;
+          const ctx = c.getContext('2d');
+
+          // Slate board base
+          const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+          if (stage === 1) {
+            grad.addColorStop(0, '#234237');
+            grad.addColorStop(1, '#1b352c');
+          } else if (stage === 2 || stage === 3) {
+            grad.addColorStop(0, '#1a2634');
+            grad.addColorStop(1, '#111924');
+          } else {
+            grad.addColorStop(0, '#213f36');
+            grad.addColorStop(1, '#1a322b');
+          }
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 1024, 512);
+
+          // Subtle chalk dust smudge
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+          for (let i = 0; i < 18; i++) {
+            ctx.beginPath();
+            ctx.arc((i * 137) % 1024, (i * 89) % 512, 65, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.textBaseline = 'top';
+          if (stage === 1) {
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = 'bold 42px Georgia, serif';
+            ctx.fillText('Welcome to Class', 64, 52);
+
+            ctx.fillStyle = '#a7f3d0';
+            ctx.font = '28px sans-serif';
+            ctx.fillText('Today: Curiosity, Discovery & Steady Growth', 64, 118);
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(64, 168);
+            ctx.lineTo(950, 168);
+            ctx.stroke();
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '25px sans-serif';
+            ctx.fillText('• Ask questions freely', 80, 210);
+            ctx.fillText('• Learn step by step', 80, 260);
+            ctx.fillText('• Support one another', 80, 310);
+
+            // Friendly geometry sketch
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(810, 310, 68, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(742, 310);
+            ctx.lineTo(878, 310);
+            ctx.moveTo(810, 242);
+            ctx.lineTo(810, 378);
+            ctx.stroke();
+          } else if (stage === 2) {
+            ctx.fillStyle = '#fca5a5';
+            ctx.font = 'bold 44px sans-serif';
+            ctx.fillText('MIDTERM EXAM: FRIDAY 8:00 AM', 54, 42);
+
+            ctx.fillStyle = '#fde68a';
+            ctx.font = 'bold 30px sans-serif';
+            ctx.fillText('Chapters 1 - 14 Required   |   35% of Final Grade', 54, 108);
+
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+            ctx.font = '23px monospace';
+            const lines = [
+              'ESSAY DRAFT DUE TONIGHT   [NO EXTENSIONS]',
+              'LAB REPORT + PROBLEM SET #9  (11:59 PM)',
+              'CLASS RANKINGS POSTED MONDAY',
+              'TARGET SCORE: 95%+  |  DON\'T FALL BEHIND',
+              'f(x) = lim(h->0) [f(x+h)-f(x)]/h   MEMORIZE ALL'
+            ];
+            lines.forEach((l, idx) => ctx.fillText(l, 56, 178 + idx * 54));
+
+            // Red circle stress accent
+            ctx.strokeStyle = '#f87171';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.ellipse(810, 355, 130, 58, -0.08, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#fecaca';
+            ctx.font = 'bold 28px sans-serif';
+            ctx.fillText('NO MISTAKES', 715, 340);
+          } else if (stage === 3) {
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.font = '22px monospace';
+            const bgNotes = [
+              'DEADLINE  GRADE  RANK  PERCENTILE  QUIZ  EXAM  DUE SOON',
+              'SCORE: ___/100   EXPECTED: 100%   RETAKE NOT ALLOWED',
+              'MUST BE PERFECT   COMPARE   FALLING BEHIND   HOURS LEFT'
+            ];
+            for (let i = 0; i < 8; i++) {
+              ctx.fillText(bgNotes[i % 3], 36, 30 + i * 58);
+            }
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 48px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Why does it feel like', 512, 185);
+            ctx.fillStyle = '#fca5a5';
+            ctx.fillText('nothing is ever enough?', 512, 255);
+            ctx.textAlign = 'left';
+          } else {
+            ctx.fillStyle = '#fde68a';
+            ctx.font = 'bold 44px Georgia, serif';
+            ctx.fillText('Learning is a journey, not a race.', 64, 72);
+
+            ctx.fillStyle = '#bbf7d0';
+            ctx.font = '28px sans-serif';
+            ctx.fillText('Your worth is never defined by a single score.', 64, 152);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '25px sans-serif';
+            ctx.fillText('• Rest is part of growth', 80, 232);
+            ctx.fillText('• Mistakes help us understand', 80, 282);
+            ctx.fillText('• Asking for help is strength', 80, 332);
+
+            // Simple sun drawing
+            ctx.strokeStyle = '#fcd34d';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(835, 310, 52, 0, Math.PI * 2);
+            ctx.stroke();
+            for (let a = 0; a < 8; a++) {
+              const ang = (a * Math.PI) / 4;
+              ctx.beginPath();
+              ctx.moveTo(835 + Math.cos(ang) * 66, 310 + Math.sin(ang) * 66);
+              ctx.lineTo(835 + Math.cos(ang) * 86, 310 + Math.sin(ang) * 86);
+              ctx.stroke();
+            }
+          }
+          return c;
+        },
+
+        makeBulletinBoard(stage) {
+          const c = document.createElement('canvas');
+          c.width = 512; c.height = 384;
+          const ctx = c.getContext('2d');
+
+          // Cork background
+          ctx.fillStyle = '#b48354';
+          ctx.fillRect(0, 0, 512, 384);
+          ctx.strokeStyle = '#6b4423';
+          ctx.lineWidth = 14;
+          ctx.strokeRect(7, 7, 498, 370);
+
+          const drawNote = (x, y, w, h, color, title, body, titleColor) => {
+            ctx.fillStyle = 'rgba(0,0,0,0.16)';
+            ctx.fillRect(x + 4, y + 5, w, h);
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, w, h);
+            ctx.fillStyle = titleColor || '#1e293b';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.fillText(title, x + 14, y + 32);
+            ctx.fillStyle = '#334155';
+            ctx.font = '15px sans-serif';
+            body.forEach((line, i) => ctx.fillText(line, x + 14, y + 60 + i * 22));
+          };
+
+          if (stage === 1) {
+            drawNote(32, 34, 210, 140, '#fef9c3', 'Art & Science Club', ['Every Wednesday 3 PM', 'Room 204 — All welcome!'], '#854d0e');
+            drawNote(268, 42, 210, 140, '#dbeafe', 'Reading Corner', ['Explore books at your', 'own curiosity pace.'], '#1e40af');
+            drawNote(130, 206, 250, 130, '#dcfce7', 'Class Agreement', ['Be kind to yourself', 'and support classmates.'], '#166534');
+          } else if (stage === 2 || stage === 3) {
+            drawNote(28, 32, 216, 146, '#fee2e2', 'HONOR ROLL CUTOFF', ['Minimum GPA: 3.9', 'Rankings updated Friday'], '#991b1b');
+            drawNote(264, 36, 218, 146, '#fef3c7', 'EXAM SCHEDULE', ['Mon: Math  Tue: Chem', 'Wed: History  Thu: Lit'], '#92400e');
+            drawNote(44, 204, 204, 142, '#f1f5f9', 'APPLICATIONS', ['Volunteer hours due', 'Test prep workshop 7AM'], '#0f172a');
+            drawNote(268, 206, 210, 140, '#ffe4e6', 'REMINDER', ['Missed work = 0%', 'No late submissions'], '#9f1239');
+          } else {
+            drawNote(34, 38, 214, 142, '#dcfce7', 'Student Wellness', ['Counseling & peer', 'support open daily'], '#166534');
+            drawNote(264, 42, 214, 142, '#e0f2fe', 'Study Balance', ['Take 10-min breaks', 'Sleep & hydrate'], '#075985');
+            drawNote(106, 206, 300, 134, '#fef9c3', 'Remember:', ['Asking for help shows wisdom,', 'not weakness.'], '#854d0e');
+          }
+          return c;
+        },
+
+        makeClockFace(stressLevel) {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 256;
+          const ctx = c.getContext('2d');
+          ctx.clearRect(0, 0, 256, 256);
+
+          ctx.beginPath();
+          ctx.arc(128, 128, 120, 0, Math.PI * 2);
+          ctx.fillStyle = stressLevel > 0.5 ? '#fff1f2' : '#f8fafc';
+          ctx.fill();
+          ctx.lineWidth = 10;
+          ctx.strokeStyle = stressLevel > 0.5 ? '#991b1b' : '#334155';
+          ctx.stroke();
+
+          for (let i = 0; i < 12; i++) {
+            const ang = (i * Math.PI) / 6;
+            const r1 = i % 3 === 0 ? 86 : 95;
+            ctx.beginPath();
+            ctx.moveTo(128 + Math.cos(ang) * r1, 128 + Math.sin(ang) * r1);
+            ctx.lineTo(128 + Math.cos(ang) * 108, 128 + Math.sin(ang) * 108);
+            ctx.lineWidth = i % 3 === 0 ? 5 : 2.5;
+            ctx.strokeStyle = '#1e293b';
+            ctx.stroke();
+          }
+          return c;
+        },
+
+        makePaperSheet(title, subtitle, accentColor) {
+          const c = document.createElement('canvas');
+          c.width = 384; c.height = 480;
+          const ctx = c.getContext('2d');
+
+          ctx.fillStyle = '#fcfbf7';
+          ctx.fillRect(0, 0, 384, 480);
+
+          // Top bar
+          ctx.fillStyle = accentColor || '#dc2626';
+          ctx.fillRect(0, 0, 384, 24);
+
+          // Ruled lines
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 1.5;
+          for (let y = 130; y < 440; y += 34) {
+            ctx.beginPath();
+            ctx.moveTo(32, y);
+            ctx.lineTo(352, y);
+            ctx.stroke();
+          }
+          // Red margin line
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+          ctx.beginPath();
+          ctx.moveTo(54, 24);
+          ctx.lineTo(54, 480);
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 28px sans-serif';
+          ctx.fillText(title, 34, 72);
+
+          ctx.fillStyle = accentColor || '#b91c1c';
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText(subtitle, 34, 112);
+
+          // Simulated handwritten / printed lines
+          ctx.fillStyle = 'rgba(51, 65, 85, 0.48)';
+          for (let y = 148; y < 410; y += 34) {
+            const w = 140 + ((y * 37) % 150);
+            ctx.fillRect(68, y, w, 8);
+          }
+
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(2, 2, 380, 476);
+          return c;
+        },
+
+        makeGradeBadge(text, bg, fg) {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 128;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = bg;
+          this._roundRect(ctx, 8, 8, 240, 112, 24);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+
+          ctx.fillStyle = fg;
+          ctx.font = 'bold 42px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, 128, 66);
+          return c;
+        },
+
+        makePanelCard({ width = 1024, height = 512, header = '', title = '', body = '', footer = '', theme = 'calm' }) {
+          const c = document.createElement('canvas');
+          c.width = width; c.height = height;
+          const ctx = c.getContext('2d');
+
+          const themes = {
+            calm: { bg1: '#0f172a', bg2: '#1e293b', border: '#38bdf8', badge: '#38bdf8', badgeText: '#082f49' },
+            stress: { bg1: '#1c1917', bg2: '#291d24', border: '#f87171', badge: '#f87171', badgeText: '#450a0a' },
+            deep: { bg1: '#131629', bg2: '#1e1b4b', border: '#a78bfa', badge: '#a78bfa', badgeText: '#1e1b4b' },
+            hope: { bg1: '#0f2922', bg2: '#134e4a', border: '#34d399', badge: '#34d399', badgeText: '#022c22' }
+          };
+          const t = themes[theme] || themes.calm;
+
+          const grad = ctx.createLinearGradient(0, 0, width, height);
+          grad.addColorStop(0, t.bg1);
+          grad.addColorStop(1, t.bg2);
+          ctx.fillStyle = grad;
+          this._roundRect(ctx, 10, 10, width - 20, height - 20, 32);
+          ctx.fill();
+
+          ctx.strokeStyle = t.border;
+          ctx.lineWidth = 5;
+          this._roundRect(ctx, 10, 10, width - 20, height - 20, 32);
+          ctx.stroke();
+
+          // Header pill
+          if (header) {
+            ctx.fillStyle = t.badge;
+            this._roundRect(ctx, 48, 42, Math.min(width - 96, header.length * 16 + 44), 44, 22);
+            ctx.fill();
+            ctx.fillStyle = t.badgeText;
+            ctx.font = 'bold 22px sans-serif';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(header.toUpperCase(), 70, 64);
+          }
+
+          // Title
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 38px sans-serif';
+          ctx.textBaseline = 'top';
+          ctx.fillText(title, 48, 108);
+
+          // Wrapped Body
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '28px sans-serif';
+          this._wrapText(ctx, body, 48, 172, width - 96, 40);
+
+          // Footer
+          if (footer) {
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = 'bold 23px sans-serif';
+            ctx.fillText(footer, 48, height - 66);
+          }
+          return c;
+        },
+
+        makeButtonTexture(label, bg = '#1e293b', border = '#38bdf8', text = '#f8fafc') {
+          const c = document.createElement('canvas');
+          c.width = 384; c.height = 112;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = bg;
+          this._roundRect(ctx, 6, 6, 372, 100, 22);
+          ctx.fill();
+          ctx.strokeStyle = border;
+          ctx.lineWidth = 5;
+          ctx.stroke();
+          ctx.fillStyle = text;
+          ctx.font = 'bold 30px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, 192, 57);
+          return c;
+        },
+
+        makeLabelChip(text) {
+          const c = document.createElement('canvas');
+          c.width = 384; c.height = 96;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          this._roundRect(ctx, 8, 8, 368, 80, 24);
+          ctx.fill();
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, 192, 48);
+          return c;
+        },
+
+        _roundRect(ctx, x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + w, y, x + w, y + h, r);
+          ctx.arcTo(x + w, y + h, x, y + h, r);
+          ctx.arcTo(x, y + h, x, y, r);
+          ctx.arcTo(x, y, x + w, y, r);
+          ctx.closePath();
+        },
+
+        _wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+          const words = text.split(' ');
+          let line = '';
+          let curY = y;
+          for (let n = 0; n < words.length; n++) {
+            const testLine = line + words[n] + ' ';
+            if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+              ctx.fillText(line.trim(), x, curY);
+              line = words[n] + ' ';
+              curY += lineHeight;
+            } else {
+              line = testLine;
+            }
+          }
+          if (line.trim()) ctx.fillText(line.trim(), x, curY);
+        }
+      };
+
+      /* -------------------------------------------------------------------
+         2. PROCEDURAL WEB AUDIO ENGINE (Synthesized ambient + SFX)
+         ------------------------------------------------------------------- */
+      const SoundEngine = {
+        ctx: null,
+        master: null,
+        padOscs: [],
+        padFilter: null,
+        tickTimer: null,
+        muted: false,
+        stage: 1,
+        initialized: false,
+
+        init() {
+          if (this.initialized) {
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            return;
+          }
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = this.muted ? 0 : 0.24;
+          this.master.connect(this.ctx.destination);
+
+          this.padFilter = this.ctx.createBiquadFilter();
+          this.padFilter.type = 'lowpass';
+          this.padFilter.frequency.value = 520;
+          this.padFilter.connect(this.master);
+
+          // 3 gentle sine/triangle voices forming a warm chord pad
+          const freqs = [261.63, 329.63, 392.0];
+          freqs.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = idx === 0 ? 'triangle' : 'sine';
+            osc.frequency.value = f;
+            g.gain.value = idx === 0 ? 0.11 : 0.08;
+            osc.connect(g);
+            g.connect(this.padFilter);
+            osc.start();
+            this.padOscs.push({ osc, gain: g });
+          });
+
+          this.initialized = true;
+          this.setStage(this.stage);
+        },
+
+        toggleMute() {
+          this.muted = !this.muted;
+          if (this.master && this.ctx) {
+            this.master.gain.setTargetAtTime(this.muted ? 0 : 0.24, this.ctx.currentTime, 0.08);
+          }
+          return this.muted;
+        },
+
+        setPaused(paused) {
+          if (!this.master || !this.ctx) return;
+          const target = (paused || this.muted) ? 0 : 0.24;
+          this.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
+        },
+
+        setStage(stage) {
+          this.stage = stage;
+          if (this.tickTimer) {
+            clearInterval(this.tickTimer);
+            this.tickTimer = null;
+          }
+          if (!this.initialized || !this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          // Stage chord progressions: Calm Cmaj -> Tense Dsus2 -> Deep Am7 -> Hopeful Fmaj7
+          const chords = {
+            1: { freqs: [261.63, 329.63, 392.00], filter: 600 },
+            2: { freqs: [220.00, 293.66, 329.63], filter: 420 },
+            3: { freqs: [196.00, 233.08, 293.66], filter: 310 },
+            4: { freqs: [261.63, 349.23, 440.00], filter: 760 }
+          };
+          const c = chords[stage] || chords[1];
+          this.padOscs.forEach((v, i) => {
+            v.osc.frequency.setTargetAtTime(c.freqs[i], now, 1.4);
+          });
+          this.padFilter.frequency.setTargetAtTime(c.filter, now, 1.4);
+
+          if (stage === 2 || stage === 3) {
+            const interval = stage === 2 ? 950 : 760;
+            this.tickTimer = setInterval(() => {
+              if (!this.muted && window.ExperienceManager && !window.ExperienceManager.paused) {
+                this.playTick(stage === 3 ? 0.05 : 0.035);
+              }
+            }, interval);
+          }
+        },
+
+        playTick(vol = 0.04) {
+          if (!this.ctx || this.muted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1100, now);
+          osc.frequency.exponentialRampToValueAtTime(380, now + 0.035);
+          g.gain.setValueAtTime(vol, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+          osc.connect(g);
+          g.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 0.05);
+        },
+
+        playHover() {
+          if (!this.ctx || this.muted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, now);
+          g.gain.setValueAtTime(0.03, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+          osc.connect(g);
+          g.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        },
+
+        playChime(tone = 'calm') {
+          if (!this.ctx || this.muted) return;
+          const now = this.ctx.currentTime;
+          const notes = tone === 'stress'
+            ? [440, 523.25]
+            : tone === 'hope'
+            ? [523.25, 659.25, 783.99]
+            : [523.25, 659.25];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+            g.gain.setValueAtTime(0.0001, now + idx * 0.09);
+            g.gain.linearRampToValueAtTime(0.09, now + idx * 0.09 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 0.55);
+            osc.connect(g);
+            g.connect(this.master);
+            osc.start(now + idx * 0.09);
+            osc.stop(now + idx * 0.09 + 0.6);
+          });
+        }
+      };
+
+      /* -------------------------------------------------------------------
+         3. A-FRAME CUSTOM COMPONENTS
+         ------------------------------------------------------------------- */
+
+      // Helper to compute exact horizontal forward (-Z) vector of head in world space
+      function getHeadForward(head, out) {
+        const q = new THREE.Quaternion();
+        head.object3D.getWorldQuaternion(q);
+        out.set(0, 0, -1).applyQuaternion(q);
+        out.y = 0;
+        if (out.lengthSq() < 0.0001) out.set(0, 0, -1);
+        return out.normalize();
+      }
+
+      // Helper to refresh raycasters when interactive objects show/hide
+      function refreshAllRaycasters() {
+        const ids = ['head', 'leftHand', 'rightHand'];
+        ids.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && el.components && el.components.raycaster) {
+            el.components.raycaster.refreshObjects();
+          }
+        });
+        const scene = document.querySelector('a-scene');
+        if (scene && scene.components && scene.components.raycaster) {
+          scene.components.raycaster.refreshObjects();
+        }
+      }
+
+      // Gentle floating bob animation
+      AFRAME.registerComponent('floating-bob', {
+        schema: {
+          amp: { type: 'number', default: 0.06 },
+          speed: { type: 'number', default: 1.4 },
+          phase: { type: 'number', default: 0 }
+        },
+        init() {
+          this.baseY = this.el.object3D.position.y;
+        },
+        tick(t) {
+          if (window.ExperienceManager && window.ExperienceManager.paused) return;
+          const s = (t * 0.001) * this.data.speed + this.data.phase;
+          this.el.object3D.position.y = this.baseY + Math.sin(s) * this.data.amp;
+        }
+      });
+
+      // Animated clock hands
+      AFRAME.registerComponent('clock-animator', {
+        schema: { speed: { type: 'number', default: 1 } },
+        init() {
+          this.angle = 0;
+        },
+        tick(t, dt) {
+          if (window.ExperienceManager && window.ExperienceManager.paused) return;
+          const delta = Math.min(dt, 50) * 0.001;
+          this.angle -= delta * this.data.speed * 0.8;
+          const minHand = this.el.querySelector('.clock-minute');
+          const hrHand = this.el.querySelector('.clock-hour');
+          if (minHand) minHand.object3D.rotation.z = this.angle;
+          if (hrHand) hrHand.object3D.rotation.z = this.angle / 12;
+        }
+      });
+
+      // Lightweight single-draw-call floating dust/paper motes
+      AFRAME.registerComponent('dust-particles', {
+        schema: {
+          count: { type: 'number', default: 90 },
+          active: { type: 'boolean', default: false }
+        },
+        init() {
+          const count = this.data.count;
+          const positions = new Float32Array(count * 3);
+          this.speeds = new Float32Array(count);
+          for (let i = 0; i < count; i++) {
+            positions[i * 3] = (Math.random() - 0.5) * 6.8;
+            positions[i * 3 + 1] = 0.4 + Math.random() * 2.5;
+            positions[i * 3 + 2] = -3.4 + Math.random() * 5.6;
+            this.speeds[i] = 0.12 + Math.random() * 0.25;
+          }
+          const geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+          this.mat = new THREE.PointsMaterial({
+            color: 0xcbd5e1,
+            size: 0.032,
+            transparent: true,
+            opacity: 0.0
+          });
+          this.points = new THREE.Points(geom, this.mat);
+          this.el.setObject3D('mesh', this.points);
+          this.positions = positions;
+        },
+        tick(t, dt) {
+          const targetOp = this.data.active ? 0.55 : 0.0;
+          this.mat.opacity += (targetOp - this.mat.opacity) * 0.05;
+          if (this.mat.opacity < 0.01) return;
+          const d = Math.min(dt, 50) * 0.001;
+          for (let i = 0; i < this.data.count; i++) {
+            this.positions[i * 3 + 1] += this.speeds[i] * d;
+            if (this.positions[i * 3 + 1] > 3.0) {
+              this.positions[i * 3 + 1] = 0.4;
+            }
+          }
+          this.points.geometry.attributes.position.needsUpdate = true;
+        }
+      });
+
+      // Interactive object: hover highlight + label chip + click callback
+      AFRAME.registerComponent('interactive-item', {
+        schema: {
+          itemId: { type: 'string', default: '' },
+          label: { type: 'string', default: '' },
+          action: { type: 'string', default: 'inspect' } // inspect | start | breath | restart | explore | pause | sound
+        },
+        init() {
+          this.hovered = false;
+          this.baseScale = this.el.object3D.scale.clone();
+
+          // Optional floating label chip on hover
+          if (this.data.label) {
+            const chip = document.createElement('a-plane');
+            chip.setAttribute('width', '0.72');
+            chip.setAttribute('height', '0.18');
+            chip.setAttribute('position', '0 0.36 0');
+            chip.setAttribute('material', 'shader: flat; transparent: true; side: double; opacity: 0.95');
+            chip.setAttribute('visible', 'false');
+            TexGen.applyToEntity(chip, TexGen.makeLabelChip(this.data.label));
+            this.el.appendChild(chip);
+            this.chip = chip;
+          }
+
+          this.onEnter = () => {
+            this.hovered = true;
+            this.el.object3D.scale.set(
+              this.baseScale.x * 1.09,
+              this.baseScale.y * 1.09,
+              this.baseScale.z * 1.09
+            );
+            if (this.chip) this.chip.setAttribute('visible', 'true');
+            const halo = this.el.querySelector('.hover-halo');
+            if (halo) halo.setAttribute('material', 'opacity', 0.85);
+            SoundEngine.playHover();
+          };
+
+          this.onLeave = () => {
+            this.hovered = false;
+            this.el.object3D.scale.copy(this.baseScale);
+            if (this.chip) this.chip.setAttribute('visible', 'false');
+            const halo = this.el.querySelector('.hover-halo');
+            if (halo) halo.setAttribute('material', 'opacity', 0.25);
+          };
+
+          this.onClick = () => {
+            SoundEngine.init();
+            if (window.ExperienceManager) {
+              window.ExperienceManager.handleInteraction(this.data.action, this.data.itemId, this.el);
+            }
+          };
+
+          this.el.addEventListener('mouseenter', this.onEnter);
+          this.el.addEventListener('mouseleave', this.onLeave);
+          this.el.addEventListener('click', this.onClick);
+        }
+      });
+
+      // Floor teleport pad component (comfortable blink teleport)
+      AFRAME.registerComponent('teleport-pad', {
+        schema: {
+          targetPos: { type: 'vec3', default: { x: 0, y: 0, z: 1.4 } },
+          label: { type: 'string', default: 'Move Here' }
+        },
+        init() {
+          this.el.addEventListener('mouseenter', () => {
+            this.el.setAttribute('material', 'color: #38bdf8; opacity: 0.85');
+            this.el.setAttribute('scale', '1.12 1.12 1.12');
+          });
+          this.el.addEventListener('mouseleave', () => {
+            this.el.setAttribute('material', 'color: #7dd3fc; opacity: 0.42');
+            this.el.setAttribute('scale', '1 1 1');
+          });
+          this.el.addEventListener('click', () => {
+            if (window.ExperienceManager) {
+              window.ExperienceManager.teleportTo(this.data.targetPos);
+            }
+          });
+        }
+      });
+
+      // Meta Quest 3S Locomotion: Thumbstick Snap-Turn + Safe Classroom Bounds + X/Y Pause
+      AFRAME.registerComponent('quest-locomotion', {
+        init() {
+          this.snapReady = true;
+          this.controllersConnected = false;
+
+          const rig = this.el;
+          const scene = document.querySelector('a-scene');
+          const gaze = document.getElementById('gazeCursor');
+
+          const syncGazeFuse = () => {
+            if (!gaze) return;
+            const inVR = scene && scene.is('vr-mode');
+            const shouldFuse = inVR && !this.controllersConnected;
+            gaze.setAttribute('cursor', 'fuse', shouldFuse);
+          };
+
+          if (scene) {
+            scene.addEventListener('enter-vr', syncGazeFuse);
+            scene.addEventListener('exit-vr', syncGazeFuse);
+          }
+
+          const onControllerConnected = () => {
+            this.controllersConnected = true;
+            syncGazeFuse();
+          };
+          const onControllerDisconnected = () => {
+            this.controllersConnected = false;
+            syncGazeFuse();
+          };
+
+          const handleStick = (hand, evt) => {
+            const detail = evt.detail || {};
+            let x = detail.x;
+            let y = detail.y;
+            if (x === undefined && Array.isArray(detail.axis)) {
+              x = detail.axis[2] !== undefined ? detail.axis[2] : detail.axis[0];
+              y = detail.axis[3] !== undefined ? detail.axis[3] : detail.axis[1];
+            }
+            if (x === undefined) return;
+
+            if (hand === 'right') {
+              if (this.snapReady && Math.abs(x) > 0.65) {
+                const rot = rig.object3D.rotation;
+                rot.y += (x > 0 ? -1 : 1) * THREE.MathUtils.degToRad(30);
+                this.snapReady = false;
+              } else if (Math.abs(x) < 0.28) {
+                this.snapReady = true;
+              }
+            } else if (hand === 'left' && y !== undefined && Math.abs(y) > 0.35) {
+              // Gentle comfort step along head forward vector, clamped inside room
+              const head = document.getElementById('head');
+              if (!head) return;
+              const dir = getHeadForward(head, new THREE.Vector3());
+              const step = -y * 0.032; // WebXR thumbstick up is y < 0
+              const pos = rig.object3D.position;
+              pos.x = THREE.MathUtils.clamp(pos.x + dir.x * step, -2.9, 2.9);
+              pos.z = THREE.MathUtils.clamp(pos.z + dir.z * step, -2.7, 2.4);
+            }
+          };
+
+          ['leftHand', 'rightHand'].forEach((id) => {
+            const hand = id === 'leftHand' ? 'left' : 'right';
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('controllerconnected', onControllerConnected);
+            el.addEventListener('controllerdisconnected', onControllerDisconnected);
+            el.addEventListener('thumbstickmoved', (e) => handleStick(hand, e));
+            el.addEventListener('axismove', (e) => handleStick(hand, e));
+            el.addEventListener('xbuttondown', () => window.ExperienceManager && window.ExperienceManager.togglePause());
+            el.addEventListener('ybuttondown', () => window.ExperienceManager && window.ExperienceManager.togglePause());
+            el.addEventListener('bbuttondown', () => window.ExperienceManager && window.ExperienceManager.togglePause());
+          });
+
+          // Desktop keyboard WASD comfort clamp + P to pause
+          this.keys = {};
+          window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            this.keys[k] = true;
+            if (k === 'p' && window.ExperienceManager && window.ExperienceManager.started) {
+              window.ExperienceManager.togglePause();
+            }
+          });
+          window.addEventListener('keyup', (e) => {
+            this.keys[e.key.toLowerCase()] = false;
+          });
+        },
+        tick(t, dt) {
+          if (window.ExperienceManager && window.ExperienceManager.paused) return;
+          const forward = (this.keys['w'] || this.keys['arrowup'] ? 1 : 0) - (this.keys['s'] || this.keys['arrowdown'] ? 1 : 0);
+          const strafe = (this.keys['d'] || this.keys['arrowright'] ? 1 : 0) - (this.keys['a'] || this.keys['arrowleft'] ? 1 : 0);
+          if (forward === 0 && strafe === 0) return;
+
+          const head = document.getElementById('head');
+          if (!head) return;
+          const dir = getHeadForward(head, new THREE.Vector3());
+          const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+          const speed = Math.min(dt, 50) * 0.0022;
+
+          const pos = this.el.object3D.position;
+          pos.x = THREE.MathUtils.clamp(pos.x + (dir.x * forward + right.x * strafe) * speed, -2.9, 2.9);
+          pos.z = THREE.MathUtils.clamp(pos.z + (dir.z * forward + right.z * strafe) * speed, -2.7, 2.4);
+        }
+      });
+
+      /* -------------------------------------------------------------------
+         4. EXPERIENCE NARRATIVE & STAGE ORCHESTRATOR
+         ------------------------------------------------------------------- */
+      window.ExperienceManager = {
+        started: false,
+        paused: false,
+        stage: 0, // 0 = Ready, 1 = Classroom, 2 = Pressure, 3 = Overwhelm, 4 = Resolution
+        explored: new Set(),
+        stageGoals: { 1: 2, 2: 4, 3: 3, 4: 3 },
+        totalDiscovered: 0,
+        transitioning: false,
+        currentLighting: {
+          ambColor: new THREE.Color('#fff5e6'),
+          ambInt: 0.72,
+          sunColor: new THREE.Color('#fff2d6'),
+          sunInt: 0.95,
+          skyColor: new THREE.Color('#9bd1f7'),
+          fogColor: new THREE.Color('#d7e9f7'),
+          fogFar: 26,
+          lampInt: 0.4
+        },
+        targetLighting: null,
+
+        STORY: {
+          stage1: {
+            header: 'Stage 1 of 4 · The Classroom',
+            title: 'A Place to Learn & Grow',
+            body: 'Education opens doors to curiosity, creativity, and growth. Look around your classroom and select at least 2 glowing objects to begin your day.',
+            footer: 'Tip: Point & trigger (VR), look steadily (Gaze), or click (Desktop).',
+            theme: 'calm'
+          },
+          stage2: {
+            header: 'Stage 2 of 4 · The Pressure Builds',
+            title: 'Mounting Deadlines & Expectations',
+            body: 'Suddenly, every assignment and exam feels urgent at once. Select 4 floating reminders around the room to see how stress quietly builds.',
+            footer: 'Notice how the room shifts as expectations pile up.',
+            theme: 'stress'
+          },
+          stage3: {
+            header: 'Stage 3 of 4 · The Overwhelming Moment',
+            title: 'Carrying Too Much Alone',
+            body: 'When everything feels high-stakes, even simple tasks feel heavy. Select 3 glowing objects around you to acknowledge these feelings.',
+            footer: 'Pause and reflect on what students carry silently.',
+            theme: 'deep'
+          },
+          stage4: {
+            header: 'Stage 4 of 4 · Reflection & Resolution',
+            title: 'Restoring Balance & Perspective',
+            body: 'Take a steady breath. Education matters—and so does your well-being. Explore 3 glowing pillars around the room to complete your reflection.',
+            footer: 'You are always more than a grade.',
+            theme: 'hope'
+          },
+          items: {
+            // Stage 1
+            s1_notebook: {
+              title: 'Today’s Open Notebook',
+              body: '“Today’s goal isn’t perfection—it’s staying curious and learning one new thing step by step.”'
+            },
+            s1_plant: {
+              title: 'Classroom Plant',
+              body: '“Growth happens gradually. Just like a plant, students need patience, sunlight, and room to breathe.”'
+            },
+            s1_book: {
+              title: 'Discovery Textbook',
+              body: '“Every big subject starts with a small question. Learning is meant to expand your world.”'
+            },
+            // Stage 2
+            s2_essay: {
+              title: 'Overnight Essay Deadline',
+              body: '“Three deadlines in the same week... No matter how early I start, it feels like I’m already behind.”'
+            },
+            s2_exam: {
+              title: 'Midterm Exam Reminder',
+              body: '“One test worth 35% of the grade. What if my mind goes blank the moment I sit down?”'
+            },
+            s2_rank: {
+              title: 'Class Rankings & Comparison',
+              body: '“Everyone else seems to understand this effortlessly. Why does it feel so much harder for me?”'
+            },
+            s2_homework: {
+              title: 'Endless Problem Sets',
+              body: '“Even when I try to take a break, my thoughts keep replaying everything left on my to-do list.”'
+            },
+            s2_quiz: {
+              title: 'Pop Quiz Tomorrow',
+              body: '“There’s always another quiz, another chapter, another score waiting around the corner.”'
+            },
+            // Stage 3
+            s3_clock: {
+              title: 'Running Out of Time',
+              body: '“I feel like there are never enough hours in the day—and resting feels like falling behind.”'
+            },
+            s3_books: {
+              title: 'A Mountain of Expectations',
+              body: '“Sometimes it feels like my entire worth as a person is measured only by a letter or percentage.”'
+            },
+            s3_paper: {
+              title: 'Fear of Making Mistakes',
+              body: '“I’m afraid that one imperfect paper erases all the effort I put in all semester.”'
+            },
+            s3_backpack: {
+              title: 'Carrying Expectations Silently',
+              body: '“I don’t want to disappoint teachers, friends, or family—so I pretend everything is fine.”'
+            },
+            s3_lamp: {
+              title: 'Mental Overload',
+              body: '“I’m too exhausted to concentrate, yet too anxious to stop studying.”'
+            },
+            // Stage 4
+            s4_plant: {
+              title: 'Learn at Your Own Pace',
+              body: '“Everyone grows on a different timeline. Steady progress matters far more than constant comparison.”'
+            },
+            s4_sketchbook: {
+              title: 'Mistakes Are Part of Learning',
+              body: '“An imperfect score isn’t failure—it’s feedback. Mistakes are how real understanding is built.”'
+            },
+            s4_support: {
+              title: 'Ask for Support',
+              body: '“You never have to carry academic stress alone. Teachers, counselors, friends, and family want to help.”'
+            },
+            s4_balance: {
+              title: 'Balance & Self-Worth',
+              body: '“Rest, hobbies, sleep, and friendships fuel your mind. Grades measure one assignment—never your worth as a human being.”'
+            }
+          }
+        },
+
+        init() {
+          this.targetLighting = { ...this.currentLighting };
+          this.buildStaticTextures();
+          this.updateConsoleTexture();
+          this.showVRStartCard(true);
+          this.setStageObjects(0);
+        },
+
+        buildStaticTextures() {
+          const floor = document.getElementById('room-floor');
+          if (floor) TexGen.applyToEntity(floor, TexGen.makeWoodFloor());
+
+          const shadowTex = TexGen.makeContactShadow();
+          document.querySelectorAll('.contact-shadow').forEach((el) => {
+            TexGen.applyToEntity(el, shadowTex);
+          });
+
+          const clockFace = document.getElementById('clock-face');
+          if (clockFace) TexGen.applyToEntity(clockFace, TexGen.makeClockFace(0));
+
+          const vrResumeBtn = document.getElementById('vr-pause-resume-btn');
+          if (vrResumeBtn) TexGen.applyToEntity(vrResumeBtn, TexGen.makeButtonTexture('Resume', '#0284c7', '#7dd3fc', '#ffffff'));
+
+          const vrPauseRestartBtn = document.getElementById('vr-pause-restart-btn');
+          if (vrPauseRestartBtn) TexGen.applyToEntity(vrPauseRestartBtn, TexGen.makeButtonTexture('Restart', '#1e293b', '#f59e0b', '#fef3c7'));
+
+          // Stage 2 paper textures
+          const paperDefs = [
+            ['paper-essay', 'ESSAY DUE', '8:00 AM SHARP', '#dc2626'],
+            ['paper-exam', 'FINAL EXAM', '35% OF GRADE', '#b91c1c'],
+            ['paper-rank', 'RANKINGS', 'TOP 5% CUTOFF', '#d97706'],
+            ['paper-hw', 'HOMEWORK #12', '48 QUESTIONS', '#dc2626'],
+            ['paper-quiz', 'POP QUIZ', 'NO NOTES ALLOWED', '#991b1b']
+          ];
+          paperDefs.forEach(([id, t, s, col]) => {
+            const el = document.getElementById(id);
+            if (el) TexGen.applyToEntity(el, TexGen.makePaperSheet(t, s, col));
+          });
+
+          const badges = [
+            ['badge-a', '98% OR ELSE', '#7f1d1d', '#fecaca'],
+            ['badge-due', 'DUE TONIGHT', '#78350f', '#fde68a'],
+            ['badge-gpa', 'GPA 4.0', '#1e293b', '#f8fafc']
+          ];
+          badges.forEach(([id, txt, bg, fg]) => {
+            const el = document.getElementById(id);
+            if (el) TexGen.applyToEntity(el, TexGen.makeGradeBadge(txt, bg, fg));
+          });
+
+          // Console buttons
+          const btns = [
+            ['vr-btn-pause', 'Pause', '#1e293b', '#38bdf8', '#f8fafc'],
+            ['vr-btn-sound', 'Sound: On', '#1e293b', '#38bdf8', '#f8fafc'],
+            ['vr-btn-restart', 'Restart', '#1e293b', '#f59e0b', '#fef3c7']
+          ];
+          btns.forEach(([id, lbl, bg, bd, tx]) => {
+            const el = document.getElementById(id);
+            if (el) TexGen.applyToEntity(el, TexGen.makeButtonTexture(lbl, bg, bd, tx));
+          });
+
+          // VR Start & Completion buttons
+          const startBtn = document.getElementById('vr-start-btn');
+          if (startBtn) TexGen.applyToEntity(startBtn, TexGen.makeButtonTexture('Begin Experience', '#0284c7', '#7dd3fc', '#ffffff'));
+
+          const replayBtn = document.getElementById('vr-replay-btn');
+          if (replayBtn) TexGen.applyToEntity(replayBtn, TexGen.makeButtonTexture('Replay Journey', '#059669', '#6ee7b7', '#ffffff'));
+
+          const freeBtn = document.getElementById('vr-explore-btn');
+          if (freeBtn) TexGen.applyToEntity(freeBtn, TexGen.makeButtonTexture('Explore Classroom', '#1e293b', '#38bdf8', '#f8fafc'));
+
+          const breathBtn = document.getElementById('s3-breath-label');
+          if (breathBtn) TexGen.applyToEntity(breathBtn, TexGen.makeButtonTexture('Take a Deep Breath', '#0ea5e9', '#bae6fd', '#ffffff'));
+        },
+
+        startExperience() {
+          SoundEngine.init();
+          this.started = true;
+          this.paused = false;
+          this.totalDiscovered = 0;
+          this.showVRStartCard(false);
+          this.hideCompletionCard();
+          this.goToStage(1);
+          const hud = document.getElementById('desktop-hud');
+          if (hud) hud.classList.add('active');
+        },
+
+        restart() {
+          this.paused = false;
+          document.getElementById('pause-overlay').classList.remove('visible');
+          const vrPausePanel = document.getElementById('vr-pause-panel');
+          const vrResumeBtn = document.getElementById('vr-pause-resume-btn');
+          const vrPauseRestartBtn = document.getElementById('vr-pause-restart-btn');
+          if (vrPausePanel) vrPausePanel.setAttribute('visible', 'false');
+          if (vrResumeBtn) vrResumeBtn.classList.remove('interactive');
+          if (vrPauseRestartBtn) vrPauseRestartBtn.classList.remove('interactive');
+          const vrPauseBtn = document.getElementById('vr-btn-pause');
+          const hudPauseBtn = document.getElementById('hud-pause-btn');
+          if (vrPauseBtn) TexGen.applyToEntity(vrPauseBtn, TexGen.makeButtonTexture('Pause', '#1e293b', '#38bdf8', '#f8fafc'));
+          if (hudPauseBtn) hudPauseBtn.textContent = 'Pause';
+          SoundEngine.setPaused(false);
+          this.startExperience();
+        },
+
+        positionInFrontOfCamera(panelEl, distance = 1.85, height = 1.45) {
+          const head = document.getElementById('head');
+          if (!head || !panelEl) return;
+          const worldPos = new THREE.Vector3();
+          head.object3D.getWorldPosition(worldPos);
+          const dir = getHeadForward(head, new THREE.Vector3());
+          const px = THREE.MathUtils.clamp(worldPos.x + dir.x * distance, -2.5, 2.5);
+          const pz = THREE.MathUtils.clamp(worldPos.z + dir.z * distance, -3.2, 2.2);
+          panelEl.object3D.position.set(px, height, pz);
+          panelEl.object3D.lookAt(worldPos.x, height, worldPos.z);
+        },
+
+        togglePause() {
+          if (!this.started) return;
+          this.paused = !this.paused;
+          SoundEngine.setPaused(this.paused);
+          const pauseModal = document.getElementById('pause-overlay');
+          const vrPauseBtn = document.getElementById('vr-btn-pause');
+          const hudPauseBtn = document.getElementById('hud-pause-btn');
+          const vrPausePanel = document.getElementById('vr-pause-panel');
+          const vrResumeBtn = document.getElementById('vr-pause-resume-btn');
+          const vrPauseRestartBtn = document.getElementById('vr-pause-restart-btn');
+
+          if (this.paused) {
+            pauseModal.classList.add('visible');
+            if (vrPauseBtn) TexGen.applyToEntity(vrPauseBtn, TexGen.makeButtonTexture('Resume', '#0284c7', '#7dd3fc', '#ffffff'));
+            if (hudPauseBtn) hudPauseBtn.textContent = 'Resume';
+            if (vrPausePanel) {
+              this.positionInFrontOfCamera(vrPausePanel, 1.8, 1.45);
+              vrPausePanel.setAttribute('visible', 'true');
+              TexGen.applyToEntity(vrPausePanel, TexGen.makePanelCard({
+                header: 'Paused',
+                title: 'Take a Breath',
+                body: 'The experience is paused. Resume right where you left off or restart from Stage 1.',
+                footer: 'You can also press X / Y on your Quest controller.',
+                theme: 'calm'
+              }));
+            }
+            if (vrResumeBtn) vrResumeBtn.classList.add('interactive');
+            if (vrPauseRestartBtn) vrPauseRestartBtn.classList.add('interactive');
+          } else {
+            pauseModal.classList.remove('visible');
+            if (vrPauseBtn) TexGen.applyToEntity(vrPauseBtn, TexGen.makeButtonTexture('Pause', '#1e293b', '#38bdf8', '#f8fafc'));
+            if (hudPauseBtn) hudPauseBtn.textContent = 'Pause';
+            if (vrPausePanel) vrPausePanel.setAttribute('visible', 'false');
+            if (vrResumeBtn) vrResumeBtn.classList.remove('interactive');
+            if (vrPauseRestartBtn) vrPauseRestartBtn.classList.remove('interactive');
+          }
+          refreshAllRaycasters();
+        },
+
+        toggleSound() {
+          const muted = SoundEngine.toggleMute();
+          const label = muted ? 'Sound: Off' : 'Sound: On';
+          const hudBtn = document.getElementById('hud-sound-btn');
+          const vrBtn = document.getElementById('vr-btn-sound');
+          if (hudBtn) hudBtn.textContent = label;
+          if (vrBtn) TexGen.applyToEntity(vrBtn, TexGen.makeButtonTexture(label, '#1e293b', muted ? '#64748b' : '#38bdf8', '#f8fafc'));
+        },
+
+        showVRStartCard(visible) {
+          const panel = document.getElementById('vr-start-panel');
+          const btn = document.getElementById('vr-start-btn');
+          if (!panel) return;
+          panel.setAttribute('visible', visible ? 'true' : 'false');
+          if (visible) {
+            TexGen.applyToEntity(panel, TexGen.makePanelCard({
+              header: 'Meta Quest 3S · Interactive VR',
+              title: 'Academic Pressure',
+              body: 'Experience how calm curiosity can grow into overwhelming stress—and how balance and support restore well-being.',
+              footer: 'Select "Begin Experience" below to start Stage 1.',
+              theme: 'calm'
+            }));
+            if (btn) btn.classList.add('interactive');
+          } else if (btn) {
+            btn.classList.remove('interactive');
+          }
+          refreshAllRaycasters();
+        },
+
+        showCompletionCard() {
+          const panel = document.getElementById('vr-completion-panel');
+          const replayBtn = document.getElementById('vr-replay-btn');
+          const freeBtn = document.getElementById('vr-explore-btn');
+          if (!panel) return;
+          this.positionInFrontOfCamera(panel, 1.9, 1.48);
+          panel.setAttribute('visible', 'true');
+          TexGen.applyToEntity(panel, TexGen.makePanelCard({
+            header: 'Experience Complete',
+            title: 'You Are More Than a Grade',
+            body: `You explored ${this.totalDiscovered} moments across all 4 stages. Education is valuable—and your mental health, curiosity, and friendships matter just as much.`,
+            footer: 'Choose Replay Journey or Explore Classroom freely.',
+            theme: 'hope'
+          }));
+          if (replayBtn) replayBtn.classList.add('interactive');
+          if (freeBtn) freeBtn.classList.add('interactive');
+          SoundEngine.playChime('hope');
+          refreshAllRaycasters();
+        },
+
+        hideCompletionCard() {
+          const panel = document.getElementById('vr-completion-panel');
+          const replayBtn = document.getElementById('vr-replay-btn');
+          const freeBtn = document.getElementById('vr-explore-btn');
+          if (panel) panel.setAttribute('visible', 'false');
+          if (replayBtn) replayBtn.classList.remove('interactive');
+          if (freeBtn) freeBtn.classList.remove('interactive');
+          refreshAllRaycasters();
+        },
+
+        goToStage(stage) {
+          this.stage = stage;
+          this.explored.clear();
+          this.transitioning = false;
+          SoundEngine.setStage(stage);
+
+          this.setStageObjects(stage);
+          this.updateEnvironmentForStage(stage);
+          this.updateNarrationPanel(this.STORY['stage' + stage]);
+          this.updateProgressUI();
+          this.updateConsoleTexture();
+        },
+
+        setStageObjects(stage) {
+          const groups = [1, 2, 3, 4];
+          groups.forEach((g) => {
+            const container = document.getElementById('stage' + g + '-items');
+            if (!container) return;
+            const active = (g === stage);
+            container.setAttribute('visible', active ? 'true' : 'false');
+            container.querySelectorAll('[interactive-item]').forEach((el) => {
+              if (active) {
+                el.classList.add('interactive');
+                el.setAttribute('data-explored', 'false');
+                const ring = el.querySelector('.explored-ring');
+                if (ring) ring.setAttribute('material', 'color: #38bdf8; opacity: 0.75');
+              } else {
+                el.classList.remove('interactive');
+              }
+            });
+          });
+
+          // Hide Stage 3 "Deep Breath" orb until 3 objects acknowledged
+          const breathOrb = document.getElementById('s3-breath-orb');
+          if (breathOrb) {
+            breathOrb.setAttribute('visible', 'false');
+            breathOrb.classList.remove('interactive');
+          }
+
+          refreshAllRaycasters();
+        },
+
+        updateEnvironmentForStage(stage) {
+          const board = document.getElementById('chalkboard-surface');
+          const bulletin = document.getElementById('bulletin-surface');
+          const clock = document.getElementById('wall-clock');
+          const clockFace = document.getElementById('clock-face');
+          const dust = document.getElementById('dust-system');
+          const plantFoliage = document.getElementById('room-plant-foliage');
+
+          if (board) TexGen.applyToEntity(board, TexGen.makeChalkboard(stage));
+          if (bulletin) TexGen.applyToEntity(bulletin, TexGen.makeBulletinBoard(stage));
+          if (clockFace) TexGen.applyToEntity(clockFace, TexGen.makeClockFace(stage === 2 || stage === 3 ? 1 : 0));
+
+          if (clock) {
+            const speeds = { 1: 0.6, 2: 3.4, 3: 5.5, 4: 0.5 };
+            clock.setAttribute('clock-animator', 'speed', speeds[stage] || 1);
+          }
+          if (dust) {
+            dust.setAttribute('dust-particles', 'active', stage === 2 || stage === 3);
+          }
+
+          if (plantFoliage) {
+            if (stage === 3) {
+              plantFoliage.setAttribute('scale', '0.85 0.72 0.85');
+              plantFoliage.setAttribute('color', '#4d6b53');
+            } else if (stage === 4) {
+              plantFoliage.setAttribute('scale', '1.15 1.15 1.15');
+              plantFoliage.setAttribute('color', '#22c55e');
+            } else {
+              plantFoliage.setAttribute('scale', '1 1 1');
+              plantFoliage.setAttribute('color', '#4ade80');
+            }
+          }
+
+          const presets = {
+            1: {
+              ambColor: '#fff5e4', ambInt: 0.72,
+              sunColor: '#ffecc7', sunInt: 0.95,
+              skyColor: '#93c5fd', fogColor: '#dbeafe', fogFar: 28,
+              lampInt: 0.35
+            },
+            2: {
+              ambColor: '#cbd5e1', ambInt: 0.50,
+              sunColor: '#94a3b8', sunInt: 0.55,
+              skyColor: '#64748b', fogColor: '#475569', fogFar: 18,
+              lampInt: 0.65
+            },
+            3: {
+              ambColor: '#818cf8', ambInt: 0.36,
+              sunColor: '#6366f1', sunInt: 0.32,
+              skyColor: '#1e1b4b', fogColor: '#1e1b4b', fogFar: 11.5,
+              lampInt: 0.85
+            },
+            4: {
+              ambColor: '#fef3c7', ambInt: 0.78,
+              sunColor: '#fde68a', sunInt: 1.05,
+              skyColor: '#7dd3fc', fogColor: '#fef9c3', fogFar: 30,
+              lampInt: 0.45
+            }
+          };
+          const p = presets[stage] || presets[1];
+          this.targetLighting = {
+            ambColor: new THREE.Color(p.ambColor),
+            ambInt: p.ambInt,
+            sunColor: new THREE.Color(p.sunColor),
+            sunInt: p.sunInt,
+            skyColor: new THREE.Color(p.skyColor),
+            fogColor: new THREE.Color(p.fogColor),
+            fogFar: p.fogFar,
+            lampInt: p.lampInt
+          };
+        },
+
+        updateNarrationPanel(card) {
+          const panel = document.getElementById('vr-narration-panel');
+          if (!panel || !card) return;
+          panel.setAttribute('visible', 'true');
+          TexGen.applyToEntity(panel, TexGen.makePanelCard(card));
+        },
+
+        updateProgressUI() {
+          const stageNames = {
+            1: 'Stage 1 · The Classroom',
+            2: 'Stage 2 · Pressure Builds',
+            3: 'Stage 3 · Overwhelmed',
+            4: 'Stage 4 · Balance & Hope'
+          };
+          const goal = this.stageGoals[this.stage] || 3;
+          const count = Math.min(this.explored.size, goal);
+
+          const hudStage = document.getElementById('hud-stage-label');
+          const hudProg = document.getElementById('hud-progress-label');
+          if (hudStage) hudStage.textContent = stageNames[this.stage] || 'Academic Pressure';
+          if (hudProg) hudProg.textContent = `Explored ${count} / ${goal}`;
+        },
+
+        updateConsoleTexture() {
+          const statusEl = document.getElementById('vr-console-status');
+          if (!statusEl) return;
+          const goal = this.stageGoals[this.stage] || 3;
+          const label = this.stage === 0
+            ? 'Ready to Begin'
+            : `Stage ${this.stage}/4  ·  ${Math.min(this.explored.size, goal)}/${goal}`;
+          TexGen.applyToEntity(statusEl, TexGen.makeLabelChip(label));
+        },
+
+        handleInteraction(action, itemId, el) {
+          if (action === 'start') {
+            this.startExperience();
+            return;
+          }
+          if (action === 'pause') {
+            this.togglePause();
+            return;
+          }
+          if (action === 'sound') {
+            this.toggleSound();
+            return;
+          }
+          if (action === 'restart') {
+            this.restart();
+            return;
+          }
+          if (action === 'explore') {
+            this.hideCompletionCard();
+            this.updateNarrationPanel({
+              header: 'Free Exploration',
+              title: 'Take Your Time',
+              body: 'Feel free to look around the peaceful classroom or teleport to any spot. Select Restart on the console whenever you want to replay.',
+              footer: 'Thank you for experiencing Academic Pressure.',
+              theme: 'hope'
+            });
+            return;
+          }
+          if (action === 'breath') {
+            if (this.transitioning) return;
+            this.transitioning = true;
+            SoundEngine.playChime('hope');
+            this.updateNarrationPanel({
+              header: 'Inhale · Exhale',
+              title: 'Letting Go of Perfectionism',
+              body: 'Stepping back for a moment clears the noise. Notice how the classroom begins to brighten again...',
+              footer: 'Restoring calm...',
+              theme: 'hope'
+            });
+            setTimeout(() => this.goToStage(4), 2200);
+            return;
+          }
+
+          if (this.paused || this.transitioning) return;
+
+          // Inspect story object
+          const info = this.STORY.items[itemId];
+          if (info) {
+            const theme = this.stage === 2 ? 'stress' : this.stage === 3 ? 'deep' : this.stage === 4 ? 'hope' : 'calm';
+            SoundEngine.playChime(this.stage === 2 ? 'stress' : 'calm');
+
+            if (!this.explored.has(itemId)) {
+              this.explored.add(itemId);
+              this.totalDiscovered++;
+              el.setAttribute('data-explored', 'true');
+              const ring = el.querySelector('.explored-ring');
+              if (ring) ring.setAttribute('material', 'color: #34d399; opacity: 0.9');
+            }
+
+            const goal = this.stageGoals[this.stage] || 3;
+            const remaining = Math.max(0, goal - this.explored.size);
+            const footer = remaining > 0
+              ? `Explored ${this.explored.size} of ${goal} — Select ${remaining} more ${remaining === 1 ? 'object' : 'objects'} to continue.`
+              : (this.stage === 3 ? 'All acknowledged — Look ahead and select "Take a Deep Breath".' : 'Transitioning to the next stage...');
+
+            this.updateNarrationPanel({
+              header: `Stage ${this.stage} · Reflection`,
+              title: info.title,
+              body: info.body,
+              footer,
+              theme
+            });
+
+            this.updateProgressUI();
+            this.updateConsoleTexture();
+
+            // Check stage completion
+            if (this.explored.size >= goal) {
+              if (this.stage === 1 || this.stage === 2) {
+                this.transitioning = true;
+                setTimeout(() => this.goToStage(this.stage + 1), 3600);
+              } else if (this.stage === 3) {
+                const orb = document.getElementById('s3-breath-orb');
+                if (orb) {
+                  orb.setAttribute('visible', 'true');
+                  orb.classList.add('interactive');
+                  refreshAllRaycasters();
+                }
+              } else if (this.stage === 4) {
+                this.transitioning = true;
+                setTimeout(() => this.showCompletionCard(), 3200);
+              }
+            }
+          }
+        },
+
+        teleportTo(pos) {
+          const rig = document.getElementById('rig');
+          const vrFade = document.getElementById('vr-blink-sphere');
+          const deskFade = document.getElementById('desktop-fade');
+          if (!rig) return;
+
+          if (deskFade) deskFade.classList.add('fading');
+          if (vrFade) vrFade.setAttribute('animation', 'property: material.opacity; from: 0; to: 0.92; dur: 140; easing: easeInQuad');
+
+          setTimeout(() => {
+            rig.object3D.position.set(pos.x, 0, pos.z);
+            if (deskFade) deskFade.classList.remove('fading');
+            if (vrFade) vrFade.setAttribute('animation', 'property: material.opacity; from: 0.92; to: 0; dur: 160; easing: easeOutQuad');
+          }, 150);
+        },
+
+        tickLighting(dt) {
+          if (!this.targetLighting) return;
+          const lerp = Math.min(1, dt * 0.0012);
+          const cur = this.currentLighting;
+          const tgt = this.targetLighting;
+
+          cur.ambColor.lerp(tgt.ambColor, lerp);
+          cur.sunColor.lerp(tgt.sunColor, lerp);
+          cur.skyColor.lerp(tgt.skyColor, lerp);
+          cur.fogColor.lerp(tgt.fogColor, lerp);
+          cur.ambInt += (tgt.ambInt - cur.ambInt) * lerp;
+          cur.sunInt += (tgt.sunInt - cur.sunInt) * lerp;
+          cur.fogFar += (tgt.fogFar - cur.fogFar) * lerp;
+          cur.lampInt += (tgt.lampInt - cur.lampInt) * lerp;
+
+          const amb = document.getElementById('light-ambient');
+          const sun = document.getElementById('light-sun');
+          const sky = document.getElementById('sky-dome');
+          const lamp = document.getElementById('light-lamp');
+          const scene = document.querySelector('a-scene');
+
+          if (amb && amb.getObject3D('light')) {
+            amb.getObject3D('light').color.copy(cur.ambColor);
+            amb.getObject3D('light').intensity = cur.ambInt;
+          }
+          if (sun && sun.getObject3D('light')) {
+            sun.getObject3D('light').color.copy(cur.sunColor);
+            sun.getObject3D('light').intensity = cur.sunInt;
+          }
+          if (lamp && lamp.getObject3D('light')) {
+            lamp.getObject3D('light').intensity = cur.lampInt;
+          }
+          if (sky && sky.getObject3D('mesh')) {
+            sky.getObject3D('mesh').material.color.copy(cur.skyColor);
+          }
+          if (scene && scene.object3D && scene.object3D.fog) {
+            scene.object3D.fog.color.copy(cur.fogColor);
+            scene.object3D.fog.far = cur.fogFar;
+          }
+        }
+      };
+
+      // Scene-level lighting tick component
+      AFRAME.registerComponent('experience-controller', {
+        init() {
+          window.ExperienceManager.init();
+        },
+        tick(t, dt) {
+          window.ExperienceManager.tickLighting(Math.min(dt, 60));
+        }
+      });
+    })();
+  </script>
+
+  <!-- =======================================================================
+       A-FRAME 3D CLASSROOM & INTERACTIVE VR SCENE
+       ======================================================================= -->
+  <a-scene
+    experience-controller
+    renderer="antialias: true; colorManagement: true; highRefreshRate: true; foveationLevel: 1"
+    webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking"
+    fog="type: linear; color: #dbeafe; near: 2.5; far: 28"
+    cursor="rayOrigin: mouse; fuse: false"
+    raycaster="objects: .interactive, .teleport-pad; far: 16"
+    vr-mode-ui="enabled: true"
+  >
+    <!-- Sky Dome -->
+    <a-sky id="sky-dome" color="#93c5fd" radius="45"></a-sky>
+
+    <!-- Lighting Rig (Optimized: 0 real-time shadows, smooth color transitions) -->
+    <a-entity id="light-ambient" light="type: ambient; color: #fff5e4; intensity: 0.72"></a-entity>
+    <a-entity id="light-hemi" light="type: hemisphere; color: #e0f2fe; groundColor: #7c5e42; intensity: 0.35"></a-entity>
+    <a-entity id="light-sun" light="type: directional; color: #ffecc7; intensity: 0.95" position="-6 4.5 1.5"></a-entity>
+    <a-entity id="light-lamp" light="type: point; color: #fde68a; intensity: 0.35; distance: 4.5; decay: 2" position="-0.38 1.15 0.55"></a-entity>
+
+    <!-- Floating Atmospheric Dust / Paper Motes (1 draw call) -->
+    <a-entity id="dust-system" dust-particles="count: 90; active: false"></a-entity>
+
+    <!-- =====================================================================
+         PLAYER RIG: HEAD TRACKING, GAZE HIGHLIGHT, & META QUEST 3S CONTROLLERS
+         ===================================================================== -->
+    <a-entity id="rig" position="0 0 1.45" quest-locomotion>
+      <a-entity id="head" camera look-controls="pointerLockEnabled: false" position="0 1.6 0">
+        <!-- Gaze Reticle: Always highlights interactive objects; fuses hands-free if no controllers -->
+        <a-entity
+          id="gazeCursor"
+          cursor="fuse: false; fuseTimeout: 1550"
+          raycaster="objects: .interactive, .teleport-pad; far: 12; interval: 60"
+          position="0 0 -1"
+          geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.013"
+          material="color: #e0f2fe; shader: flat; opacity: 0.65"
+          animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 1550; from: 1 1 1; to: 0.35 0.35 0.35"
+          animation__reset="property: scale; startEvents: mouseleave; dur: 150; to: 1 1 1"
+          animation__click="property: scale; startEvents: click; dur: 150; from: 0.35 0.35 0.35; to: 1 1 1"
+        ></a-entity>
+
+        <!-- Comfort Teleport Blink Sphere -->
+        <a-sphere id="vr-blink-sphere" radius="0.28" material="color: #070b14; side: back; shader: flat; transparent: true; opacity: 0; depthTest: false"></a-sphere>
+      </a-entity>
+
+      <!-- Meta Quest 3S Tracked Controllers + Laser Raycasters -->
+      <a-entity
+        id="leftHand"
+        laser-controls="hand: left"
+        raycaster="objects: .interactive, .teleport-pad; far: 14; interval: 50"
+        line="color: #7dd3fc; opacity: 0.78"
+      ></a-entity>
+      <a-entity
+        id="rightHand"
+        laser-controls="hand: right"
+        raycaster="objects: .interactive, .teleport-pad; far: 14; interval: 50"
+        line="color: #7dd3fc; opacity: 0.78"
+      ></a-entity>
+    </a-entity>
+
+    <!-- =====================================================================
+         CLASSROOM ARCHITECTURE & ENVIRONMENT
+         ===================================================================== -->
+    <a-entity id="classroom">
+      <!-- Wooden Floor -->
+      <a-plane id="room-floor" rotation="-90 0 0" width="8.2" height="7.8" position="0 0 -0.4" material="roughness: 0.85; metalness: 0.05"></a-plane>
+
+      <!-- Ceiling & 4 Recessed Light Panels -->
+      <a-plane rotation="90 0 0" width="8.2" height="7.8" position="0 3.4 -0.4" color="#f1f5f9" material="roughness: 0.9"></a-plane>
+      <a-box position="-1.8 3.36 -1.8" width="1.4" height="0.05" depth="0.5" color="#ffffff" material="emissive: #fffbeb; emissiveIntensity: 0.55"></a-box>
+      <a-box position="1.8 3.36 -1.8" width="1.4" height="0.05" depth="0.5" color="#ffffff" material="emissive: #fffbeb; emissiveIntensity: 0.55"></a-box>
+      <a-box position="-1.8 3.36 1.0" width="1.4" height="0.05" depth="0.5" color="#ffffff" material="emissive: #fffbeb; emissiveIntensity: 0.55"></a-box>
+      <a-box position="1.8 3.36 1.0" width="1.4" height="0.05" depth="0.5" color="#ffffff" material="emissive: #fffbeb; emissiveIntensity: 0.55"></a-box>
+
+      <!-- Front Wall (z = -4.2) -->
+      <a-box position="0 1.7 -4.25" width="8.4" height="3.4" depth="0.16" color="#e8e4d9" material="roughness: 0.9"></a-box>
+      <a-box position="0 0.45 -4.16" width="8.2" height="0.9" depth="0.04" color="#c4a484"></a-box>
+
+      <!-- Back Wall (z = 3.5) -->
+      <a-box position="0 1.7 3.5" width="8.4" height="3.4" depth="0.16" color="#e5e1d5" material="roughness: 0.9"></a-box>
+      <a-box position="0 0.45 3.41" width="8.2" height="0.9" depth="0.04" color="#c4a484"></a-box>
+
+      <!-- Right Wall (x = 4.1) -->
+      <a-box position="4.1 1.7 -0.4" width="0.16" height="3.4" depth="7.8" color="#e8e4d9" material="roughness: 0.9"></a-box>
+      <a-box position="4.01 0.45 -0.4" width="0.04" height="0.9" depth="7.7" color="#c4a484"></a-box>
+
+      <!-- Left Wall with 3 Window Openings (x = -4.1) -->
+      <a-box position="-4.1 0.5 -0.4" width="0.16" height="1.0" depth="7.8" color="#e8e4d9"></a-box>
+      <a-box position="-4.1 3.0 -0.4" width="0.16" height="0.8" depth="7.8" color="#e8e4d9"></a-box>
+      <!-- Window Pillars -->
+      <a-box position="-4.1 1.8 -3.4" width="0.18" height="1.6" depth="1.8" color="#e8e4d9"></a-box>
+      <a-box position="-4.1 1.8 -1.2" width="0.18" height="1.6" depth="0.5" color="#e8e4d9"></a-box>
+      <a-box position="-4.1 1.8 0.9" width="0.18" height="1.6" depth="0.5" color="#e8e4d9"></a-box>
+      <a-box position="-4.1 1.8 2.8" width="0.18" height="1.6" depth="1.4" color="#e8e4d9"></a-box>
+      <!-- Window Panes -->
+      <a-plane position="-4.05 1.8 -0.4" rotation="0 90 0" width="5.2" height="1.6" material="color: #e0f2fe; transparent: true; opacity: 0.14; side: double"></a-plane>
+      <!-- Window Sill -->
+      <a-box position="-3.98 1.02 -0.4" width="0.22" height="0.06" depth="5.2" color="#b08968"></a-box>
+
+      <!-- Stylized Outdoor Trees visible through Windows -->
+      <a-entity position="-7.5 0 -2.2">
+        <a-cylinder position="0 1.2 0" radius="0.18" height="2.4" color="#785130"></a-cylinder>
+        <a-dodecahedron position="0 2.7 0" radius="1.15" color="#4ade80"></a-dodecahedron>
+      </a-entity>
+      <a-entity position="-8.5 0 0.8">
+        <a-cylinder position="0 1.4 0" radius="0.2" height="2.8" color="#6b4423"></a-cylinder>
+        <a-dodecahedron position="0 3.0 0" radius="1.35" color="#22c55e"></a-dodecahedron>
+      </a-entity>
+
+      <!-- Chalkboard on Front Wall -->
+      <a-entity position="-0.7 1.68 -4.13">
+        <!-- Wooden Frame -->
+        <a-box width="3.95" height="1.78" depth="0.06" color="#7c4d2b"></a-box>
+        <a-plane id="chalkboard-surface" position="0 0 0.036" width="3.78" height="1.62" material="roughness: 0.9"></a-plane>
+        <!-- Chalk Tray + Chalks -->
+        <a-box position="0 -0.88 0.08" width="3.9" height="0.05" depth="0.14" color="#6b4022"></a-box>
+        <a-cylinder position="-0.8 -0.84 0.1" rotation="0 0 90" radius="0.014" height="0.09" color="#ffffff"></a-cylinder>
+        <a-cylinder position="-0.65 -0.84 0.1" rotation="0 0 90" radius="0.014" height="0.08" color="#fde68a"></a-cylinder>
+        <a-box position="0.4 -0.83 0.1" width="0.14" height="0.04" depth="0.06" color="#334155"></a-box>
+      </a-entity>
+
+      <!-- Animated Wall Clock above Chalkboard -->
+      <a-entity id="wall-clock" position="-0.7 2.9 -4.11" clock-animator="speed: 0.6">
+        <a-plane id="clock-face" width="0.56" height="0.56" material="shader: flat; transparent: true"></a-plane>
+        <a-entity class="clock-hour" position="0 0 0.01">
+          <a-box position="0 0.06 0" width="0.022" height="0.13" depth="0.01" color="#0f172a"></a-box>
+        </a-entity>
+        <a-entity class="clock-minute" position="0 0 0.015">
+          <a-box position="0 0.085 0" width="0.015" height="0.18" depth="0.01" color="#dc2626"></a-box>
+        </a-entity>
+        <a-sphere position="0 0 0.02" radius="0.016" color="#0f172a"></a-sphere>
+      </a-entity>
+
+      <!-- Bulletin Board on Front-Right Wall -->
+      <a-entity position="2.45 1.72 -4.13">
+        <a-plane id="bulletin-surface" width="1.75" height="1.3" material="roughness: 0.85"></a-plane>
+      </a-entity>
+
+      <!-- Bookshelf along Right Wall -->
+      <a-entity position="3.78 0 -1.5" rotation="0 -90 0">
+        <a-box position="0 0.95 0" width="1.6" height="1.9" depth="0.38" color="#8b5a2b"></a-box>
+        <a-box position="0 0.55 0.04" width="1.48" height="0.04" depth="0.34" color="#6b4423"></a-box>
+        <a-box position="0 1.05 0.04" width="1.48" height="0.04" depth="0.34" color="#6b4423"></a-box>
+        <a-box position="0 1.55 0.04" width="1.48" height="0.04" depth="0.34" color="#6b4423"></a-box>
+        <!-- Book rows -->
+        <a-box position="-0.42 1.22 0.06" width="0.07" height="0.30" depth="0.24" color="#2563eb"></a-box>
+        <a-box position="-0.33 1.21 0.06" width="0.07" height="0.28" depth="0.24" color="#dc2626"></a-box>
+        <a-box position="-0.24 1.23 0.06" width="0.08" height="0.32" depth="0.24" color="#059669"></a-box>
+        <a-box position="-0.14 1.20 0.06" width="0.07" height="0.26" depth="0.24" color="#d97706"></a-box>
+        <a-box position="0.25 1.72 0.06" width="0.08" height="0.30" depth="0.24" color="#7c3aed"></a-box>
+        <a-box position="0.35 1.70 0.06" width="0.07" height="0.27" depth="0.24" color="#0284c7"></a-box>
+        <a-box position="-0.28 0.72 0.06" width="0.09" height="0.30" depth="0.24" color="#e11d48"></a-box>
+        <a-box position="-0.17 0.70 0.06" width="0.08" height="0.26" depth="0.24" color="#0d9488"></a-box>
+      </a-entity>
+
+      <!-- Teacher's Desk (Front-Left) + Potted Plant -->
+      <a-entity position="-2.35 0 -2.6" rotation="0 14 0">
+        <a-plane class="contact-shadow" position="0 0.01 0" rotation="-90 0 0" width="1.7" height="0.95" material="shader: flat; transparent: true"></a-plane>
+        <a-box position="0 0.76 0" width="1.45" height="0.06" depth="0.72" color="#9c6644"></a-box>
+        <a-box position="-0.64 0.37 -0.28" width="0.07" height="0.74" depth="0.07" color="#475569"></a-box>
+        <a-box position="0.64 0.37 -0.28" width="0.07" height="0.74" depth="0.07" color="#475569"></a-box>
+        <a-box position="-0.64 0.37 0.28" width="0.07" height="0.74" depth="0.07" color="#475569"></a-box>
+        <a-box position="0.64 0.37 0.28" width="0.07" height="0.74" depth="0.07" color="#475569"></a-box>
+        <!-- Classroom Plant -->
+        <a-entity position="0.45 0.79 0.06">
+          <a-cylinder radius="0.08" height="0.14" position="0 0.07 0" color="#b45309"></a-cylinder>
+          <a-dodecahedron id="room-plant-foliage" position="0 0.22 0" radius="0.13" color="#4ade80"></a-dodecahedron>
+        </a-entity>
+      </a-entity>
+
+      <!-- Player's Main Student Desk (in front of rig at z=0.65) -->
+      <a-entity id="player-desk" position="0 0 0.65">
+        <a-plane class="contact-shadow" position="0 0.01 0" rotation="-90 0 0" width="1.25" height="0.85" material="shader: flat; transparent: true"></a-plane>
+        <!-- Desk Top & Legs -->
+        <a-box position="0 0.74 0" width="1.05" height="0.045" depth="0.62" color="#b07d52"></a-box>
+        <a-box position="-0.46 0.37 -0.25" width="0.045" height="0.74" depth="0.045" color="#64748b"></a-box>
+        <a-box position="0.46 0.37 -0.25" width="0.045" height="0.74" depth="0.045" color="#64748b"></a-box>
+        <a-box position="-0.46 0.37 0.25" width="0.045" height="0.74" depth="0.045" color="#64748b"></a-box>
+        <a-box position="0.46 0.37 0.25" width="0.045" height="0.74" depth="0.045" color="#64748b"></a-box>
+        <!-- Pencil Cup & Pencils -->
+        <a-cylinder position="0.38 0.81 -0.15" radius="0.036" height="0.1" color="#38bdf8"></a-cylinder>
+        <a-cylinder position="0.37 0.88 -0.15" rotation="0 0 12" radius="0.006" height="0.15" color="#facc15"></a-cylinder>
+        <a-cylinder position="0.39 0.88 -0.14" rotation="8 0 -10" radius="0.006" height="0.15" color="#ef4444"></a-cylinder>
+        <!-- Small Warm Desk Lamp -->
+        <a-entity position="-0.38 0.76 -0.16">
+          <a-cylinder radius="0.06" height="0.02" color="#334155"></a-cylinder>
+          <a-cylinder position="0 0.13 0" rotation="0 0 -12" radius="0.012" height="0.26" color="#475569"></a-cylinder>
+          <a-cone position="0.06 0.25 0" rotation="0 0 140" radius-bottom="0.07" radius-top="0.025" height="0.09" color="#1e293b"></a-cone>
+        </a-entity>
+      </a-entity>
+
+      <!-- Surrounding Student Desks & Chairs -->
+      <!-- Front Left Desk -->
+      <a-entity position="-1.65 0 -0.75">
+        <a-plane class="contact-shadow" position="0 0.01 0" rotation="-90 0 0" width="1.15" height="0.8" material="shader: flat; transparent: true"></a-plane>
+        <a-box position="0 0.74 0" width="0.95" height="0.045" depth="0.56" color="#b07d52"></a-box>
+        <a-box position="-0.42 0.37 -0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0.42 0.37 -0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="-0.42 0.37 0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0.42 0.37 0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <!-- Chair -->
+        <a-box position="0 0.44 0.45" width="0.42" height="0.04" depth="0.4" color="#475569"></a-box>
+        <a-box position="0 0.68 0.63" width="0.42" height="0.44" depth="0.04" color="#475569"></a-box>
+      </a-entity>
+
+      <!-- Front Right Desk -->
+      <a-entity position="1.65 0 -0.75">
+        <a-plane class="contact-shadow" position="0 0.01 0" rotation="-90 0 0" width="1.15" height="0.8" material="shader: flat; transparent: true"></a-plane>
+        <a-box position="0 0.74 0" width="0.95" height="0.045" depth="0.56" color="#b07d52"></a-box>
+        <a-box position="-0.42 0.37 -0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0.42 0.37 -0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="-0.42 0.37 0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0.42 0.37 0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0 0.44 0.45" width="0.42" height="0.04" depth="0.4" color="#475569"></a-box>
+        <a-box position="0 0.68 0.63" width="0.42" height="0.44" depth="0.04" color="#475569"></a-box>
+      </a-entity>
+
+      <!-- Mid-Left Desk -->
+      <a-entity position="-1.85 0 0.75">
+        <a-plane class="contact-shadow" position="0 0.01 0" rotation="-90 0 0" width="1.15" height="0.8" material="shader: flat; transparent: true"></a-plane>
+        <a-box position="0 0.74 0" width="0.95" height="0.045" depth="0.56" color="#b07d52"></a-box>
+        <a-box position="-0.42 0.37 -0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0.42 0.37 -0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="-0.42 0.37 0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0.42 0.37 0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0 0.44 0.45" width="0.42" height="0.04" depth="0.4" color="#475569"></a-box>
+        <a-box position="0 0.68 0.63" width="0.42" height="0.44" depth="0.04" color="#475569"></a-box>
+      </a-entity>
+
+      <!-- Mid-Right Desk -->
+      <a-entity position="1.85 0 0.75">
+        <a-plane class="contact-shadow" position="0 0.01 0" rotation="-90 0 0" width="1.15" height="0.8" material="shader: flat; transparent: true"></a-plane>
+        <a-box position="0 0.74 0" width="0.95" height="0.045" depth="0.56" color="#b07d52"></a-box>
+        <a-box position="-0.42 0.37 -0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0.42 0.37 -0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="-0.42 0.37 0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0.42 0.37 0.22" width="0.04" height="0.74" depth="0.04" color="#64748b"></a-box>
+        <a-box position="0 0.44 0.45" width="0.42" height="0.04" depth="0.4" color="#475569"></a-box>
+        <a-box position="0 0.68 0.63" width="0.42" height="0.44" depth="0.04" color="#475569"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- =====================================================================
+         TELEPORT PADS (Comfortable VR Movement)
+         ===================================================================== -->
+    <a-entity id="teleport-pads">
+      <a-ring class="teleport-pad" teleport-pad="targetPos: 0 0 1.45" position="0 0.02 1.45" rotation="-90 0 0" radius-inner="0.16" radius-outer="0.23" material="color: #7dd3fc; shader: flat; transparent: true; opacity: 0.42"></a-ring>
+      <a-ring class="teleport-pad" teleport-pad="targetPos: 0 0 -0.25" position="0 0.02 -0.25" rotation="-90 0 0" radius-inner="0.16" radius-outer="0.23" material="color: #7dd3fc; shader: flat; transparent: true; opacity: 0.42"></a-ring>
+      <a-ring class="teleport-pad" teleport-pad="targetPos: -2.2 0 0.1" position="-2.2 0.02 0.1" rotation="-90 0 0" radius-inner="0.16" radius-outer="0.23" material="color: #7dd3fc; shader: flat; transparent: true; opacity: 0.42"></a-ring>
+      <a-ring class="teleport-pad" teleport-pad="targetPos: 2.2 0 0.1" position="2.2 0.02 0.1" rotation="-90 0 0" radius-inner="0.16" radius-outer="0.23" material="color: #7dd3fc; shader: flat; transparent: true; opacity: 0.42"></a-ring>
+    </a-entity>
+
+    <!-- =====================================================================
+         IN-VR SPATIAL UI PANELS (No Keyboard Needed in VR!)
+         ===================================================================== -->
+    <!-- Spatial Narration / Reflection Card (Comfortably placed at 2.3m distance) -->
+    <a-plane
+      id="vr-narration-panel"
+      position="0 2.02 -1.25"
+      width="2.1"
+      height="1.05"
+      visible="false"
+      material="shader: flat; transparent: true; side: double"
+    ></a-plane>
+
+    <!-- In-VR Start Panel (Shown if entering VR before desktop start) -->
+    <a-plane
+      id="vr-start-panel"
+      position="0 1.55 -0.65"
+      width="1.9"
+      height="0.95"
+      visible="true"
+      material="shader: flat; transparent: true; side: double"
+    >
+      <a-plane
+        id="vr-start-btn"
+        class="interactive"
+        interactive-item="action: start; label: Click to Start"
+        position="0 -0.62 0.04"
+        width="0.72"
+        height="0.21"
+        material="shader: flat; transparent: true"
+      ></a-plane>
+    </a-plane>
+
+    <!-- In-VR Completion Panel (Stage 4 Finale) -->
+    <a-plane
+      id="vr-completion-panel"
+      position="0 1.48 -0.8"
+      width="2.0"
+      height="1.0"
+      visible="false"
+      material="shader: flat; transparent: true; side: double"
+    >
+      <a-plane
+        id="vr-replay-btn"
+        interactive-item="action: restart"
+        position="-0.42 -0.64 0.04"
+        width="0.68"
+        height="0.20"
+        material="shader: flat; transparent: true"
+      ></a-plane>
+      <a-plane
+        id="vr-explore-btn"
+        interactive-item="action: explore"
+        position="0.42 -0.64 0.04"
+        width="0.68"
+        height="0.20"
+        material="shader: flat; transparent: true"
+      ></a-plane>
+    </a-plane>
+
+    <!-- In-VR Pause Panel (Visible inside VR headset when paused) -->
+    <a-plane
+      id="vr-pause-panel"
+      position="0 1.48 -0.7"
+      width="1.85"
+      height="0.92"
+      visible="false"
+      material="shader: flat; transparent: true; side: double"
+    >
+      <a-plane
+        id="vr-pause-resume-btn"
+        interactive-item="action: pause"
+        position="-0.40 -0.60 0.04"
+        width="0.64"
+        height="0.19"
+        material="shader: flat; transparent: true"
+      ></a-plane>
+      <a-plane
+        id="vr-pause-restart-btn"
+        interactive-item="action: restart"
+        position="0.40 -0.60 0.04"
+        width="0.64"
+        height="0.19"
+        material="shader: flat; transparent: true"
+      ></a-plane>
+    </a-plane>
+
+    <!-- In-VR Wrist/Side Control Console (Front-Left near Desk) -->
+    <a-entity id="vr-console" position="-0.78 0.92 0.58" rotation="-22 36 0">
+      <a-box width="0.58" height="0.34" depth="0.025" color="#0f172a" material="roughness: 0.5"></a-box>
+      <a-plane id="vr-console-status" position="0 0.095 0.016" width="0.52" height="0.11" material="shader: flat; transparent: true"></a-plane>
+      <a-plane id="vr-btn-pause" class="interactive" interactive-item="action: pause" position="-0.17 -0.065 0.018" width="0.16" height="0.085" material="shader: flat; transparent: true"></a-plane>
+      <a-plane id="vr-btn-sound" class="interactive" interactive-item="action: sound" position="0 -0.065 0.018" width="0.16" height="0.085" material="shader: flat; transparent: true"></a-plane>
+      <a-plane id="vr-btn-restart" class="interactive" interactive-item="action: restart" position="0.17 -0.065 0.018" width="0.16" height="0.085" material="shader: flat; transparent: true"></a-plane>
+    </a-entity>
+
+    <!-- =====================================================================
+         STAGE 1 INTERACTIVE ITEMS (Calm & Welcoming Classroom)
+         ===================================================================== -->
+    <a-entity id="stage1-items" visible="false">
+      <!-- 1. Open Notebook on Player's Desk -->
+      <a-entity position="0.02 0.78 0.65" interactive-item="itemId: s1_notebook; label: Open Notebook">
+        <a-box width="0.32" height="0.025" depth="0.24" color="#f8fafc"></a-box>
+        <a-box position="0 0.015 0" width="0.01" height="0.01" depth="0.24" color="#94a3b8"></a-box>
+        <a-ring class="explored-ring" position="0 0.02 0" rotation="-90 0 0" radius-inner="0.20" radius-outer="0.225" material="color: #38bdf8; shader: flat; transparent: true; opacity: 0.75"></a-ring>
+      </a-entity>
+
+      <!-- 2. Classroom Plant on Front-Left Side -->
+      <a-entity position="-1.15 0.92 -0.65" floating-bob="amp: 0.03; speed: 1.2" interactive-item="itemId: s1_plant; label: Growing Plant">
+        <a-cylinder radius="0.09" height="0.14" color="#d97706"></a-cylinder>
+        <a-dodecahedron position="0 0.14 0" radius="0.14" color="#4ade80"></a-dodecahedron>
+        <a-ring class="explored-ring" position="0 -0.08 0" rotation="-90 0 0" radius-inner="0.16" radius-outer="0.19" material="color: #38bdf8; shader: flat; transparent: true; opacity: 0.75"></a-ring>
+      </a-entity>
+
+      <!-- 3. Discovery Textbook on Front-Right Side -->
+      <a-entity position="1.25 0.94 -0.65" rotation="10 -25 0" floating-bob="amp: 0.03; speed: 1.1; phase: 1.4" interactive-item="itemId: s1_book; label: Discovery Book">
+        <a-box width="0.28" height="0.06" depth="0.36" color="#2563eb"></a-box>
+        <a-box position="0 0.033 0" width="0.24" height="0.01" depth="0.32" color="#f8fafc"></a-box>
+        <a-ring class="explored-ring" position="0 -0.06 0" rotation="-90 0 0" radius-inner="0.22" radius-outer="0.25" material="color: #38bdf8; shader: flat; transparent: true; opacity: 0.75"></a-ring>
+      </a-entity>
+    </a-entity>
+
+    <!-- =====================================================================
+         STAGE 2 INTERACTIVE ITEMS (The Pressure Builds)
+         ===================================================================== -->
+    <a-entity id="stage2-items" visible="false">
+      <!-- Floating Assignments & Exam Sheets in Comfortable Arc (1.8m–2.6m away) -->
+      <a-entity position="-1.55 1.38 -0.85" rotation="4 34 -4" floating-bob="amp: 0.07; speed: 1.5; phase: 0.2" interactive-item="itemId: s2_essay; label: Essay Deadline">
+        <a-plane id="paper-essay" width="0.48" height="0.60" material="side: double"></a-plane>
+        <a-ring class="explored-ring" position="0 -0.36 0" rotation="-90 0 0" radius-inner="0.14" radius-outer="0.17" material="color: #f87171; shader: flat; transparent: true; opacity: 0.75"></a-ring>
+      </a-entity>
+
+      <a-entity position="-0.72 1.45 -1.45" rotation="2 16 3" floating-bob="amp: 0.08; speed: 1.7; phase: 1.1" interactive-item="itemId: s2_exam; label: Midterm Exam">
+        <a-plane id="paper-exam" width="0.50" height="0.62" material="side: double"></a-plane>
+        <a-ring class="explored-ring" position="0 -0.37 0" rotation="-90 0 0" radius-inner="0.14" radius-outer="0.17" material="color: #f87171; shader: flat; transparent: true; opacity: 0.75"></a-ring>
+      </a-entity>
+
+      <a-entity position="0.72 1.46 -1.45" rotation="2 -16 -3" floating-bob="amp: 0.07; speed: 1.6; phase: 2.2" interactive-item="itemId: s2_rank; label: Class Rankings">
+        <a-plane id="paper-rank" width="0.50" height="0.62" material="side: double"></a-plane>
+        <a-ring class="explored-ring" position="0 -0.37 0" rotation="-90 0 0" radius-inner="0.14" radius-outer="0.17" material="color: #f87171; shader: flat; transparent: true; opacity: 0.75"></a-ring>
+      </a-entity>
+
+      <a-entity position="1.55 1.38 -0.85" rotation="4 -34 4" floating-bob="amp: 0.07; speed: 1.4; phase: 3.1" interactive-item="itemId: s2_homework; label: Problem Sets">
+        <a-plane id="paper-hw" width="0.48" height="0.60" material="side: double"></a-plane>
+        <a-ring class="explored-ring" position="0 -0.36 0" rotation="-90 0 0" radius-inner="0.14" radius-outer="0.17" material="color: #f87171; shader: flat; transparent: true; opacity: 0.75"></a-ring>
+      </a-entity>
+
+      <a-entity position="0 1.16 -1.1" rotation="-8 0 0" floating-bob="amp: 0.05; speed: 1.8; phase: 0.7" interactive-item="itemId: s2_quiz; label: Pop Quiz">
+        <a-plane id="paper-quiz" width="0.44" height="0.54" material="side: double"></a-plane>
+        <a-ring class="explored-ring" position="0 -0.33 0" rotation="-90 0 0" radius-inner="0.14" radius-outer="0.17" material="color: #f87171; shader: flat; transparent: true; opacity: 0.75"></a-ring>
+      </a-entity>
+
+      <!-- Floating Grade Expectation Badges (Ambient Environmental Storytelling) -->
+      <a-plane id="badge-a" position="-1.3 2.32 -1.9" rotation="8 20 0" width="0.64" height="0.32" floating-bob="amp: 0.05; speed: 1.1" material="shader: flat; transparent: true; side: double"></a-plane>
+      <a-plane id="badge-due" position="1.3 2.32 -1.9" rotation="8 -20 0" width="0.64" height="0.32" floating-bob="amp: 0.05; speed: 1.2; phase: 1.5" material="shader: flat; transparent: true; side: double"></a-plane>
+      <a-plane id="badge-gpa" position="0 2.58 -2.3" rotation="10 0 0" width="0.64" height="0.32" floating-bob="amp: 0.04; speed: 1.0; phase: 2.6" material="shader: flat; transparent: true; side: double"></a-plane>
+
+      <!-- Extra Book Stacks appearing on nearby desks -->
+      <a-entity position="-1.65 0.77 -0.75">
+        <a-box position="0 0.03 0" width="0.28" height="0.06" depth="0.34" color="#1e40af"></a-box>
+        <a-box position="0.01 0.09 0" rotation="0 12 0" width="0.27" height="0.06" depth="0.32" color="#991b1b"></a-box>
+        <a-box position="-0.01 0.15 0" rotation="0 -8 0" width="0.26" height="0.06" depth="0.31" color="#065f46"></a-box>
+      </a-entity>
+      <a-entity position="1.65 0.77 -0.75">
+        <a-box position="0 0.03 0" width="0.28" height="0.06" depth="0.34" color="#7c2d12"></a-box>
+        <a-box position="0 0.09 0" rotation="0 -14 0" width="0.26" height="0.06" depth="0.32" color="#4c1d95"></a-box>
+        <a-box position="0.01 0.15 0" rotation="0 6 0" width="0.25" height="0.06" depth="0.30" color="#1e293b"></a-box>
+      </a-entity>
+    </a-entity>
+
+    <!-- =====================================================================
+         STAGE 3 INTERACTIVE ITEMS (The Overwhelming Moment)
+         ===================================================================== -->
+    <a-entity id="stage3-items" visible="false">
+      <!-- 1. Symbolic Ticking Clock -->
+      <a-entity position="-1.55 1.32 -0.95" rotation="0 35 0" floating-bob="amp: 0.05; speed: 1.1" interactive-item="itemId: s3_clock; label: Time Pressure">
+        <a-cylinder rotation="90 0 0" radius="0.22" height="0.06" color="#f8fafc"></a-cylinder>
+        <a-torus radius="0.22" radius-tubular="0.02" color="#ef4444"></a-torus>
+        <a-box position="0 0.06 0.04" width="0.018" height="0.12" depth="0.01" color="#0f172a"></a-box>
+        <a-box position="0.05 0 0.04" width="0.10" height="0.018" depth="0.01" color="#dc2626"></a-box>
+        <a-ring class="explored-ring" position="0 -0.32 0" rotation="-90 0 0" radius-inner="0.18" radius-outer="0.21" material="color: #a78bfa; shader: flat; transparent: true; opacity: 0.8"></a-ring>
+      </a-entity>
+
+      <!-- 2. Towering Stack of Textbooks -->
+      <a-entity position="-0.82 1.24 -1.48" floating-bob="amp: 0.05; speed: 1.0; phase: 0.8" interactive-item="itemId: s3_books; label: High Expectations">
+        <a-box position="0 -0.10 0" width="0.34" height="0.08" depth="0.40" color="#1e3a8a"></a-box>
+        <a-box position="0.01 -0.02 0" rotation="0 10 0" width="0.32" height="0.08" depth="0.38" color="#7f1d1d"></a-box>
+        <a-box position="-0.01 0.06 0" rotation="0 -9 0" width="0.30" height="0.08" depth="0.36" color="#14532d"></a-box>
+        <a-box position="0 0.14 0" rotation="0 5 0" width="0.28" height="0.08" depth="0.34" color="#4c1d95"></a-box>
+        <a-ring class="explored-ring" position="0 -0.24 0" rotation="-90 0 0" radius-inner="0.23" radius-outer="0.26" material="color: #a78bfa; shader: flat; transparent: true; opacity: 0.8"></a-ring>
+      </a-entity>
+
+      <!-- 3. Red-Marked Exam Paper -->
+      <a-entity position="0 1.45 -1.65" floating-bob="amp: 0.06; speed: 1.2; phase: 1.6" interactive-item="itemId: s3_paper; label: Fear of Mistakes">
+        <a-plane width="0.44" height="0.56" color="#fef2f2" material="side: double"></a-plane>
+        <a-torus position="0.06 0.12 0.015" radius="0.09" radius-tubular="0.01" color="#dc2626"></a-torus>
+        <a-box position="-0.02 -0.05 0.015" width="0.28" height="0.02" depth="0.01" color="#dc2626"></a-box>
+        <a-ring class="explored-ring" position="0 -0.34 0" rotation="-90 0 0" radius-inner="0.16" radius-outer="0.19" material="color: #a78bfa; shader: flat; transparent: true; opacity: 0.8"></a-ring>
+      </a-entity>
+
+      <!-- 4. Heavy Symbolic Backpack -->
+      <a-entity position="0.86 1.26 -1.48" rotation="0 -20 0" floating-bob="amp: 0.05; speed: 1.05; phase: 2.3" interactive-item="itemId: s3_backpack; label: Silent Pressure">
+        <a-box width="0.34" height="0.42" depth="0.20" color="#334155"></a-box>
+        <a-box position="0 -0.06 0.11" width="0.26" height="0.22" depth="0.06" color="#1e293b"></a-box>
+        <a-torus position="0 0.23 0" radius="0.06" radius-tubular="0.014" color="#94a3b8"></a-torus>
+        <a-ring class="explored-ring" position="0 -0.28 0" rotation="-90 0 0" radius-inner="0.22" radius-outer="0.25" material="color: #a78bfa; shader: flat; transparent: true; opacity: 0.8"></a-ring>
+      </a-entity>
+
+      <!-- 5. Dimmed Study Lamp -->
+      <a-entity position="1.55 1.32 -0.95" rotation="0 -35 0" floating-bob="amp: 0.05; speed: 1.15; phase: 3.0" interactive-item="itemId: s3_lamp; label: Mental Exhaustion">
+        <a-cylinder position="0 -0.15 0" radius="0.11" height="0.03" color="#334155"></a-cylinder>
+        <a-cylinder position="0 0.02 0" radius="0.018" height="0.34" color="#64748b"></a-cylinder>
+        <a-cone position="0 0.18 0.04" rotation="55 0 0" radius-bottom="0.12" radius-top="0.04" height="0.15" color="#475569"></a-cone>
+        <a-sphere position="0 0.14 0.05" radius="0.04" color="#fde68a" material="emissive: #fbbf24; emissiveIntensity: 0.7"></a-sphere>
+        <a-ring class="explored-ring" position="0 -0.26 0" rotation="-90 0 0" radius-inner="0.18" radius-outer="0.21" material="color: #a78bfa; shader: flat; transparent: true; opacity: 0.8"></a-ring>
+      </a-entity>
+
+      <!-- Breathing Orb (Revealed after 3 symbolic thoughts are acknowledged) -->
+      <a-entity id="s3-breath-orb" position="0 1.25 -1.1" visible="false" interactive-item="action: breath" floating-bob="amp: 0.05; speed: 0.9">
+        <a-sphere radius="0.18" color="#38bdf8" material="emissive: #0ea5e9; emissiveIntensity: 0.65; transparent: true; opacity: 0.88"
+          animation="property: scale; dir: alternate; dur: 2200; easing: easeInOutSine; loop: true; to: 1.18 1.18 1.18"></a-sphere>
+        <a-plane id="s3-breath-label" position="0 0.34 0" width="0.86" height="0.24" material="shader: flat; transparent: true; side: double"></a-plane>
+      </a-entity>
+    </a-entity>
+
+    <!-- =====================================================================
+         STAGE 4 INTERACTIVE ITEMS (Reflection & Resolution)
+         ===================================================================== -->
+    <a-entity id="stage4-items" visible="false">
+      <!-- 1. Flourishing Plant (Own Pace) -->
+      <a-entity position="-1.5 1.25 -1.0" floating-bob="amp: 0.04; speed: 1.0" interactive-item="itemId: s4_plant; label: Your Own Pace">
+        <a-cylinder radius="0.10" height="0.15" color="#d97706"></a-cylinder>
+        <a-dodecahedron position="0 0.16 0" radius="0.18" color="#22c55e"></a-dodecahedron>
+        <a-sphere position="0.08 0.28 0.06" radius="0.04" color="#fde047"></a-sphere>
+        <a-sphere position="-0.09 0.25 -0.04" radius="0.035" color="#f472b6"></a-sphere>
+        <a-ring class="explored-ring" position="0 -0.14 0" rotation="-90 0 0" radius-inner="0.20" radius-outer="0.23" material="color: #34d399; shader: flat; transparent: true; opacity: 0.8"></a-ring>
+      </a-entity>
+
+      <!-- 2. Calm Sketchbook (Mistakes = Learning) -->
+      <a-entity position="-0.55 1.28 -1.48" rotation="16 14 0" floating-bob="amp: 0.04; speed: 1.1; phase: 0.9" interactive-item="itemId: s4_sketchbook; label: Mistakes Teach Us">
+        <a-box width="0.34" height="0.04" depth="0.26" color="#fef9c3"></a-box>
+        <a-box position="0 0.025 0" width="0.30" height="0.01" depth="0.22" color="#38bdf8"></a-box>
+        <a-ring class="explored-ring" position="0 -0.12 0" rotation="-90 0 0" radius-inner="0.20" radius-outer="0.23" material="color: #34d399; shader: flat; transparent: true; opacity: 0.8"></a-ring>
+      </a-entity>
+
+      <!-- 3. Support & Connection (Two Companion Spheres / Chairs) -->
+      <a-entity position="0.55 1.28 -1.48" floating-bob="amp: 0.04; speed: 1.05; phase: 1.8" interactive-item="itemId: s4_support; label: Ask for Support">
+        <a-sphere position="-0.11 0.05 0" radius="0.11" color="#60a5fa" material="emissive: #3b82f6; emissiveIntensity: 0.25"></a-sphere>
+        <a-sphere position="0.11 0.05 0" radius="0.11" color="#34d399" material="emissive: #10b981; emissiveIntensity: 0.25"></a-sphere>
+        <a-torus position="0 0.05 0" rotation="90 0 0" radius="0.22" radius-tubular="0.014" color="#fde68a"></a-torus>
+        <a-ring class="explored-ring" position="0 -0.14 0" rotation="-90 0 0" radius-inner="0.22" radius-outer="0.25" material="color: #34d399; shader: flat; transparent: true; opacity: 0.8"></a-ring>
+      </a-entity>
+
+      <!-- 4. Balance & Self-Worth (Golden Balance Scale / Sun) -->
+      <a-entity position="1.5 1.28 -1.0" rotation="0 -28 0" floating-bob="amp: 0.04; speed: 1.0; phase: 2.7" interactive-item="itemId: s4_balance; label: Balance & Worth">
+        <a-box position="0 0.14 0" width="0.42" height="0.025" depth="0.03" color="#fbbf24"></a-box>
+        <a-cylinder position="0 0.02 0" radius="0.02" height="0.24" color="#f59e0b"></a-cylinder>
+        <a-sphere position="-0.18 0.06 0" radius="0.075" color="#38bdf8"></a-sphere>
+        <a-sphere position="0.18 0.06 0" radius="0.075" color="#fb7185"></a-sphere>
+        <a-ring class="explored-ring" position="0 -0.14 0" rotation="-90 0 0" radius-inner="0.22" radius-outer="0.25" material="color: #34d399; shader: flat; transparent: true; opacity: 0.8"></a-ring>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <!-- =======================================================================
+       DESKTOP & WEBXR UI BINDINGS
+       ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      const sceneEl = document.querySelector('a-scene');
+      const startOverlay = document.getElementById('start-overlay');
+      const vrStatus = document.getElementById('vr-status-note');
+
+      // Check WebXR immersive-vr capability for Meta Quest 3S / desktop feedback
+      if (navigator.xr && navigator.xr.isSessionSupported) {
+        navigator.xr.isSessionSupported('immersive-vr').then((supported) => {
+          vrStatus.textContent = supported
+            ? 'WebXR VR ready! Put on your Meta Quest 3S or click "Enter VR" to begin.'
+            : 'WebXR headset not detected in this browser — use "Start Desktop Preview" to test, or open this page on Meta Quest 3S.';
+        }).catch(() => {
+          vrStatus.textContent = 'Ready for Meta Quest 3S (HTTPS) or Desktop Preview.';
+        });
+      } else {
+        vrStatus.textContent = 'Desktop browser detected — click "Start Desktop Preview" to test, or open on Meta Quest 3S Browser.';
+      }
+
+      async function enterVRAndStart() {
+        startOverlay.classList.add('hidden');
+        if (!window.ExperienceManager.started) {
+          window.ExperienceManager.startExperience();
+        }
+        try {
+          if (sceneEl && sceneEl.enterVR) {
+            await sceneEl.enterVR();
+          }
+        } catch (err) {
+          vrStatus.textContent = 'VR entry requires a WebXR headset (Meta Quest 3S). Continuing in Desktop Preview.';
+        }
+      }
+
+      document.getElementById('btn-enter-vr').addEventListener('click', enterVRAndStart);
+      document.getElementById('hud-vr-btn').addEventListener('click', enterVRAndStart);
+
+      document.getElementById('btn-start-desktop').addEventListener('click', () => {
+        startOverlay.classList.add('hidden');
+        window.ExperienceManager.startExperience();
+      });
+
+      document.getElementById('hud-pause-btn').addEventListener('click', () => {
+        window.ExperienceManager.togglePause();
+      });
+      document.getElementById('btn-resume').addEventListener('click', () => {
+        window.ExperienceManager.togglePause();
+      });
+
+      document.getElementById('hud-sound-btn').addEventListener('click', () => {
+        window.ExperienceManager.toggleSound();
+      });
+
+      document.getElementById('hud-restart-btn').addEventListener('click', () => {
+        window.ExperienceManager.restart();
+      });
+      document.getElementById('btn-pause-restart').addEventListener('click', () => {
+        window.ExperienceManager.restart();
+      });
+    })();
+  </script>
+</body>
+</html>
